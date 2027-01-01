@@ -17,7 +17,7 @@ export type Event =
   | { type: 'moved'; unit: number; n: number; path: number[] } | { type: 'captured'; at: number; n: number; from: number }
   | { type: 'hit'; from: number; to: number; unit: number; target: number; dmg: number; counter: number; killed: boolean; lost: boolean; n: number; tn: number }
   | { type: 'heroFell'; n: number; hero: HeroId; at: number; by: number } | { type: 'heroJoined'; n: number; hero: HeroId; at: number }
-  | { type: 'heroMoved'; n: number; hero: HeroId; at: number } | { type: 'recruited'; at: number; n: number; unitType: UnitType } | { type: 'built'; at: number; what: string }
+  | { type: 'healed'; n: number; list: [number, number][] } | { type: 'heroMoved'; n: number; hero: HeroId; at: number } | { type: 'recruited'; at: number; n: number; unitType: UnitType } | { type: 'built'; at: number; what: string }
   | { type: 'eliminated'; n: number } | { type: 'turn'; n: number; turn: number; gold: number; ind: number } | { type: 'victory'; n: number };
 
 export const DEFAULT_HEROES = N.map((x) => x.hero) as HeroId[];
@@ -106,6 +106,8 @@ function checkEnd(s: State, lost: number, ev: Event[]) {
   if (c.every((p) => s.owner[p] === o) && s.owner.filter((x) => x === o).length >= s.owner.length * R.victoryShare) { s.winner = o; ev.push({ type: 'victory', n: o }); }
 }
 export const heroReady = (s: State, n: number) => { const h = s.nations[n].hero; return h.state === 'ready' || (h.state === 'lost' && s.turn >= h.back); };
+/** 下回合開始時恢復的生命比例：攻擊過或在敵境為 0；只移動 5%；原地休息 10%，在城市 20% */
+export function restRate(s: State, u: Unit) { if (u.attacked || s.owner[u.at] !== u.n) return 0; return u.moved ? R.rest.moved : getWorld(s.map).provinces[u.at].city ? R.rest.city : R.rest.land; }
 /** 驗證並套用指令；不合法時丟出錯誤，且狀態不變。 */
 export function apply(s: State, c: Command): Event[] {
   const ev: Event[] = [], me = s.nations[s.current], w = getWorld(s.map), bad = (m: string): never => { throw Error(m); };
@@ -140,7 +142,9 @@ export function apply(s: State, c: Command): Event[] {
     if (s.winner !== null) return ev; let n = s.current;
     do { n = (n + 1) % 4; if (n === s.player) s.turn++; } while (!s.nations[n].alive); s.current = n;
     const inc = income(s, n); s.nations[n].gold += inc.gold; s.nations[n].ind += inc.ind;
-    for (const u of s.units) if (u.n === n) { const rest = !u.moved && !u.attacked && s.owner[u.at] === n ? (w.provinces[u.at].city ? R.rest.city : R.rest.land) : 0; u.dmg = Math.max(0, u.dmg - rest - stats(s, u).regen); u.moved = u.attacked = false; }
+    const healed: [number, number][] = [];
+    for (const u of s.units) if (u.n === n) { const t = stats(s, u), heal = Math.min(u.dmg, Math.ceil(t.max * restRate(s, u)) + t.regen); if (heal > 0) { u.dmg -= heal; healed.push([u.at, heal]); } u.moved = u.attacked = false; }
+    if (healed.length) ev.push({ type: 'healed', n, list: healed });
     ev.push({ type: 'turn', n, turn: s.turn, ...inc });
   }
   return ev;
