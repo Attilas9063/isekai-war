@@ -21,7 +21,9 @@ const S: string[] = [ // 帝國：羽翼與直劍；教廷：日輪十字；王�
   `<path d="M29 30h6v31h-6z" fill="${M}"/><path d="M27 52h10v4H27zM27 44h10v4H27z" fill="${L}"/><path d="M9 8l7-3h32l7 3v8l-3 3 3 3v8l-7 3H16l-7-3v-8l3-3-3-3z" fill="${L}"/><path d="M32 5h16l7 3v8l-3 3 3 3v8l-7 3H32z" fill="${M}"/><path d="M20 9v20M44 9v20M26 14l6 5-6 5M38 14l-6 5 6 5" fill="none" stroke="${D}" stroke-width="2.4"/>`,
   `<path d="M32 61V28" stroke="${M}" stroke-width="4" stroke-linecap="round"/><path d="M32 4c11 9 11 21 0 31C21 25 21 13 32 4z" fill="${L}"/><path d="M29 48C15 50 6 42 5 28c14 0 23 7 24 20zM35 48c14 2 23-6 24-20-14 0-23 7-24 20z" fill="${L}"/><path d="M32 9v24M12 34l17 14M52 34L35 48" stroke="${M}" stroke-width="2.200"/>`,
   `<circle cx="32" cy="35" r="24" fill="none" stroke="${L}" stroke-width="4.500"/><path d="M27 2h10v8H27z" fill="${L}"/><path d="M32 15l6 14 14 6-14 6-6 14-6-14-14-6 14-6z" fill="${L}"/><path d="M32 15l6 14 14 6H32zM32 55l-6-14-14-6h20z" fill="${M}"/><circle cx="32" cy="35" r="3.500" fill="${D}"/>`,
-  `<path d="M30 52H9L4 16l12 12L27 8l3 7-4 9 6 9-5 8z" fill="${L}"/><path d="M36 52h19l5-36-12 12L37 8l-3 4 4 12-4 9 5 9z" fill="${M}"/><path d="M8 56h21l-1 5H8zM36 56h20v5H35z" fill="${L}"/><circle cx="5" cy="13" r="3" fill="${L}"/><circle cx="59" cy="13" r="3" fill="${M}"/>`];
+  `<path d="M30 52H9L4 16l12 12L27 8l3 7-4 9 6 9-5 8z" fill="${L}"/><path d="M36 52h19l5-36-12 12L37 8l-3 4 4 12-4 9 5 9z" fill="${M}"/><path d="M8 56h21l-1 5H8zM36 56h20v5H35z" fill="${L}"/><circle cx="5" cy="13" r="3" fill="${L}"/><circle cx="59" cy="13" r="3" fill="${M}"/>`,
+  // 王室：未破的王冠
+  `<path d="M10 46L5 18l14 11L32 9l13 20 14-11-5 28z" fill="${D}"/><path d="M10 50h44v7H10z" fill="${D}"/><circle cx="5" cy="15" r="3.500" fill="${D}"/><circle cx="59" cy="15" r="3.500" fill="${D}"/><circle cx="32" cy="7" r="4" fill="${D}"/><circle cx="32" cy="38" r="4" fill="#a5322b"/>`];
 export const sealSvg = (n: number, size = 32) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">${S[n]}</svg>`;
 
 /** 製作者提供的英雄圖，由 tools/make-portraits.py 裁切。換圖時保持檔名即可。 */

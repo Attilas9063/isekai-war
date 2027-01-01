@@ -1,4 +1,4 @@
-import { apply, attackable, bestTarget, buildCost, forecast, heroReady, HEROES, reachable, RULES, stats, unitsAt, UNITS, type Command, type Event, type State, type Unit, type UnitType } from '../core/game';
+import { apply, attackable, bestTarget, buildCost, barred, capitalOf, forecast, heroReady, HEROES, reachable, RULES, stats, unitsAt, UNITS, type Command, type Event, type State, type Unit, type UnitType } from '../core/game';
 import { getWorld } from '../core/world';
 /** 逐步產生一個 AI 陣營的完整回合，不含 END_TURN。 */
 export function* aiTurn(s: State): Generator<Event[]> {
@@ -7,14 +7,14 @@ export function* aiTurn(s: State): Generator<Event[]> {
   const field = (src: number[]) => { const d = s.owner.map(() => 99), q = [...src]; src.forEach((x) => d[x] = 0); for (const c of q) for (const x of w.adj[c]) if (d[x] === 99) { d[x] = d[c] + 1; q.push(x); } return d; };
   const power = (m: number) => s.units.reduce((a, u) => u.n === m ? a + UNITS[u.type].gold : a, 0) + 1;
   // 主要目標：接壤國中相對較弱者；每 8 回合重新評估，避免搖擺
-  const len = s.nations.map(() => 0); s.owner.forEach((o, i) => { if (o === n) for (const q of w.adj[i]) len[s.owner[q]]++; }); len[n] = 0;
+  const len = s.nations.map(() => 0); s.owner.forEach((o, i) => { if (o === n) for (const q of w.adj[i]) if (!barred(s, n, q)) len[s.owner[q]]++; }); len[n] = 0;
   const all = s.nations.map((_, i) => i), foe = all.filter((m) => len[m]).sort((a, b) => power(a) / (len[a] + 6) - power(b) / (len[b] + 6))[0] ?? all.find((m) => m !== n && s.nations[m].alive);
   if (foe === undefined) return;
-  const any = field(s.owner.flatMap((o, i) => o !== n ? [i] : []));
+  const any = field(s.owner.flatMap((o, i) => o !== n && !barred(s, n, i) ? [i] : []));
   const goals = w.capitals.filter((c) => s.owner[c] === foe); const city = w.provinces.flatMap((p, i) => p.city && s.owner[i] === foe ? [i] : []);
   const toGoal = field(goals.length ? goals : city.length ? city : s.owner.flatMap((o, i) => o === foe ? [i] : [])), toFoe = field(s.owner.flatMap((o, i) => o === foe ? [i] : []));
   const threat = (p: number) => { let t = 0; for (const q of w.adj[p]) for (const o of s.units) if (o.at === q && o.n !== n) t += UNITS[o.type].atk; return t; };
-  const cap = w.capitals[n], toCap = field([cap]);
+  const cap = capitalOf(w, n), toCap = field([cap]);
   // 敵軍逼近國都時全軍回防
   const alarm = s.owner[cap] !== n || s.units.filter((u) => u.n !== n && toCap[u.at] <= 3).length >= 2;
   const mine = () => s.units.filter((u) => u.n === n);
