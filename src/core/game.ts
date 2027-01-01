@@ -4,7 +4,7 @@ import R from '../data/rules.json';
 import N from '../data/nations.json';
 import { getWorld, type World } from './world';
 export type UnitType = keyof typeof U; export type HeroId = keyof typeof H;
-export const UNITS = U, HEROES = H as Record<HeroId, { name: string; gold: number; atk: number; def: number; hp: number; skill: string; aura: { hp?: number; def?: number; atk?: number; regen?: number }; text: string; title: string; story: string }>, RULES = R;
+export const UNITS = U, HEROES = H as Record<HeroId, { name: string; gold: number; atk: number; def: number; hp: number; aura: { hp?: number; def?: number; atk?: number; regen?: number }; text: string; title: string; story: string }>, RULES = R;
 export const UNIT_TYPES = Object.keys(U) as UnitType[], HERO_IDS = Object.keys(H) as HeroId[];
 export interface Unit { id: number; n: number; type: UnitType; at: number; dmg: number; moved: boolean; attacked: boolean; hero: HeroId | null }
 export interface Nation { gold: number; ind: number; alive: boolean; /** 每國一位英雄；lost 代表已戰敗，永久離場 */ hero: { id: HeroId; state: 'ready' | 'field' | 'lost' } }

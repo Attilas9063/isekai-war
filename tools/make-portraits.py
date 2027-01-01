@@ -8,6 +8,12 @@ C = {'duchess': ((196, 82, 430), (326, 96, 164), '#6d8a8c', '#1d3438'), 'king': 
      'pope': ((180, 16, 500), (350, 106, 164), '#a8706a', '#3d1715'), 'saint': ((76, 20, 540), (352, 128, 162), '#6c9ab4', '#1b3a50')}
 KEEP = {'duchess': [(385, 225, 570, 620)]}                                  # 盔甲反光，不可當成白底
 DROP = {'pope': [(372, 240, 402, 290), (466, 240, 494, 290)]}              # 頸側與飾帶間的白底
+# 鏤空金飾內的白底：依最暗色版轉成透明度。值為方框清單，以及不可動的圓形（寶珠）
+LACE = {'saint': ([(78, 28, 316, 312), (320, 50, 546, 176), (320, 176, 364, 220), (500, 176, 546, 192)], [(197, 168, 25), (204, 273, 17)])}
+# 披風破洞等細小白點
+SPOT = {'king': [(245, 560, 300, 900), (400, 960, 500, 1030)]}
+# 深色髮絲旁的灰白邊
+HAIR = {'duchess': [(205, 100, 392, 485), (455, 108, 530, 246)]}
 rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
 for k, (half, face, c0, c1) in C.items():
     im = np.asarray(Image.open(f'art-source/heroes/{k}.jpg').convert('RGB')).astype(float)
@@ -26,6 +32,13 @@ for k, (half, face, c0, c1) in C.items():
     near = nd.distance_transform_edt(fg)
     a = np.where(near > 3, 1., np.clip((252 - im.min(2)) / 60, 0, 1) * fg)              # 邊緣依亮度轉為半透明
     a = np.maximum(a, np.clip((near - 1) / 2, 0, 1) * fg)
+    mn, sat = im.min(2), im.max(2) - im.min(2); yy, xx = np.mgrid[0:im.shape[0], 0:im.shape[1]]
+    boxes, orbs = LACE.get(k, ([], [])); keep = np.zeros(a.shape, bool)
+    for cx, cy, r in orbs: keep |= np.hypot(xx - cx, yy - cy) < r
+    for x0, y0, x1, y1 in boxes: m = np.zeros(a.shape, bool); m[y0:y1, x0:x1] = True; a = np.where(m & ~keep, np.minimum(a, np.clip((246 - mn) / 46, 0, 1)), a)
+    for x0, y0, x1, y1 in SPOT.get(k, []): m = np.zeros(a.shape, bool); m[y0:y1, x0:x1] = True; a = np.where(m & (sat < 40), np.minimum(a, np.clip((235 - mn) / 90, 0, 1)), a)
+    close = nd.distance_transform_edt(a > .05) < 6
+    for x0, y0, x1, y1 in HAIR.get(k, []): m = np.zeros(a.shape, bool); m[y0:y1, x0:x1] = True; a = np.where(m & close & (sat < 38) & (mn > 50), np.minimum(a, np.clip((252 - mn) / 200, 0, 1)), a)
     col = np.where(a[..., None] > .02, (im - 255 * (1 - a[..., None])) / np.maximum(a[..., None], .02), im).clip(0, 255)
     ys, xs = np.where(a > .5); cut = np.dstack([col, a * 255]).astype('uint8')[max(0, ys.min() - 6):ys.max() + 6, max(0, xs.min() - 6):xs.max() + 6]
     Image.fromarray(cut, 'RGBA').save(f'src/assets/heroes/{k}-full.webp', quality=86, method=6)      # 圖鑑用全身圖
