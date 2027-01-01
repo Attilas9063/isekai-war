@@ -21,7 +21,7 @@ export const sealSvg = (n: number, size = 32) => `<svg xmlns="http://www.w3.org/
 const IMG = import.meta.glob<string>('../assets/heroes/*.webp', { eager: true, query: '?url', import: 'default' });
 declare const __VERSION__: string;
 export const VERSION = typeof __VERSION__ === 'string' ? __VERSION__ : '';
-export const heroImg = (h: HeroId, kind: '' | 'face' | 'full' | 'defeat' = '') => { const u = IMG[`../assets/heroes/${h}${kind && '-' + kind}.webp`] as string | undefined; return u && !u.startsWith('data:') ? `${u}?v=${VERSION}` : u; };
+export const heroImg = (h: HeroId, kind: '' | 'face' | 'full' | 'bust' | 'card' | 'defeat' = '') => { const u = IMG[`../assets/heroes/${h}${kind && '-' + kind}.webp`] as string | undefined; return u && !u.startsWith('data:') ? `${u}?v=${VERSION}` : u; };
 export const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 export function rasterize(svg: string, w: number, h: number): Promise<HTMLCanvasElement> {
   return new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d')!.drawImage(i, 0, 0, w, h); ok(c); }; i.onerror = no; i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
