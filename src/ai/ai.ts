@@ -7,8 +7,8 @@ export function* aiTurn(s: State): Generator<Event[]> {
   const field = (src: number[]) => { const d = s.owner.map(() => 99), q = [...src]; src.forEach((x) => d[x] = 0); for (const c of q) for (const x of w.adj[c]) if (d[x] === 99) { d[x] = d[c] + 1; q.push(x); } return d; };
   const power = (m: number) => s.units.reduce((a, u) => u.n === m ? a + UNITS[u.type].gold : a, 0) + 1;
   // 主要目標：接壤國中相對較弱者；每 8 回合重新評估，避免搖擺
-  const len = [0, 0, 0, 0]; s.owner.forEach((o, i) => { if (o === n) for (const q of w.adj[i]) len[s.owner[q]]++; }); len[n] = 0;
-  const foe = [0, 1, 2, 3].filter((m) => len[m]).sort((a, b) => power(a) / (len[a] + 6) - power(b) / (len[b] + 6))[0] ?? [0, 1, 2, 3].find((m) => m !== n && s.nations[m].alive);
+  const len = s.nations.map(() => 0); s.owner.forEach((o, i) => { if (o === n) for (const q of w.adj[i]) len[s.owner[q]]++; }); len[n] = 0;
+  const all = s.nations.map((_, i) => i), foe = all.filter((m) => len[m]).sort((a, b) => power(a) / (len[a] + 6) - power(b) / (len[b] + 6))[0] ?? all.find((m) => m !== n && s.nations[m].alive);
   if (foe === undefined) return;
   const any = field(s.owner.flatMap((o, i) => o !== n ? [i] : []));
   const goals = w.capitals.filter((c) => s.owner[c] === foe); const city = w.provinces.flatMap((p, i) => p.city && s.owner[i] === foe ? [i] : []);

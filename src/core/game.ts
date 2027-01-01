@@ -26,15 +26,16 @@ export function newGame(map: string, player: number, seed: number, o: Setup = {}
   const heroes = o.heroes ?? DEFAULT_HEROES;
   const w = getWorld(map);
   const s: State = { saveVersion: 3, map, rng: seed | 0, turn: 1, player, current: player, owner: w.provinces.map((p) => p.owner), com: w.provinces.map(() => 0), ind: w.provinces.map(() => 0), units: [], nextId: 1, winner: null,
-    nations: [0, 1, 2, 3].map((n) => ({ gold: o.gold ?? R.startGold, ind: R.startIndustry, alive: true, hero: { id: heroes[n], state: 'field' as const, back: 0 } })) };
-  for (let n = 0; n < 4; n++) {
+    nations: w.capitals.map((_, n) => ({ gold: o.gold ?? R.startGold, ind: R.startIndustry, alive: true, hero: { id: heroes[n], state: 'field' as const, back: 0 } })) };
+  for (let n = 0; n < w.capitals.length; n++) {
     const cap = w.capitals[n]; (['heavy', 'cavalry', 'archer', 'infantry'] as UnitType[]).forEach((t) => spawn(s, n, t, cap));
     // 各國兵力相同：離敵境最近的六座州城各有守軍
     const front = w.provinces.flatMap((p, i) => p.city === 'city' && p.owner === n ? [i] : []).map((i) => [frontDist(s, w, i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[1]);
     const bag: UnitType[][] = [['infantry', 'cavalry'], ['infantry', 'archer'], ['infantry', 'infantry'], ['cavalry'], ['infantry']];
+    for (let k = 0; k < (w.aid?.[n] ?? 0); k++) spawn(s, n, 'heavy', front[k % front.length]);
     bag.forEach((b, k) => b.forEach((t) => spawn(s, n, t, front[k % front.length])));
   }
-  for (let n = 0; n < 4; n++) s.units.find((u) => u.n === n && u.type === 'heavy')!.hero = heroes[n];
+  for (let n = 0; n < w.capitals.length; n++) s.units.find((u) => u.n === n && u.type === 'heavy')!.hero = heroes[n];
   return s;
 }
 function spawn(s: State, n: number, type: UnitType, at: number, tired = false) { const u: Unit = { id: s.nextId++, n, type, at, dmg: 0, moved: tired, attacked: tired, hero: null }; s.units.push(u); return u; }
@@ -68,7 +69,7 @@ export function reachable(s: State, u: Unit): Map<number, number[]> {
     open.sort((a, b) => best.get(a)! - best.get(b)!); const c = open.shift()!;
     if (c !== u.at && s.owner[c] !== u.n) continue; // 進入敵境即停下
     for (const q of w.adj[c]) {
-      if (foe.has(q)) continue; let cost = best.get(c)! + R.moveCost[w.provinces[q].terrain];
+      if (foe.has(q)) continue; let cost = best.get(c)! + Math.max(R.moveCost[w.provinces[q].terrain], w.strait[c].has(q) ? R.straitMove : 0);
       if (c === u.at) cost = Math.min(cost, mov); // 至少能走一步
       if (cost > mov || cost >= (best.get(q) ?? 99)) continue;
       best.set(q, cost); paths.set(q, [...paths.get(c)!, q]); open = open.filter((x) => x !== q); open.push(q);
@@ -86,7 +87,7 @@ export function legalTargets(s: State, u: Unit, at: number) { const l = s.units.
 function raw(s: State, a: Unit, d: Unit, from: number, hpA: number, flank: boolean) {
   const w = getWorld(s.map), A = stats(s, a), D = stats(s, d), p = w.provinces[d.at];
   const def = D.def * (1 + R.terrainDef[p.terrain] + (p.city ? R.cityDef[p.city] : 0));
-  let m = .5 + .5 * hpA / A.max; if (w.river[from].has(d.at)) m *= R.riverAttack;
+  let m = .5 + .5 * hpA / A.max; if (w.river[from].has(d.at)) m *= R.riverAttack; if (w.strait[from].has(d.at)) m *= R.straitAttack;
   if (flank) { const k = w.adj[d.at].filter((q) => q !== from && s.units.some((o) => o.at === q && o.n === a.n && o.id !== a.id)).length; m *= 1 + Math.min(R.flankMax, k * R.flankStep); }
   return 2 * A.atk * A.atk / (A.atk + def) * m;
 }
@@ -100,10 +101,12 @@ function counterDmg(s: State, d: Unit, a: Unit, from: number, hp: number) { cons
 export function bestTarget(s: State, u: Unit, at: number, from = u.at) { let b: Unit | null = null, bs = -1e9; for (const t of legalTargets(s, u, at)) { const f = forecast(s, u, t, from), v = Math.min((f.min + f.max) / 2, stats(s, t).hp) - f.counterMax * .6 + (f.kills ? 40 : 0) + (t.hero ? 15 : 0); if (v > bs) { bs = v; b = t; } } return b; }
 
 function remove(s: State, u: Unit, ev: Event[], by: number) { s.units = s.units.filter((x) => x !== u); if (u.hero) { const h = s.nations[u.n].hero; if (h.id === u.hero) { h.state = 'lost'; h.back = s.turn + R.heroReturn; } ev.push({ type: 'heroFell', n: u.n, hero: u.hero, at: u.at, by }); } }
+/** 勝利條件：需要的國都數與領土比例 */
+export const victoryRule = (map: string) => R.victory[String(getWorld(map).capitals.length) as '4' | '8'];
 function checkEnd(s: State, lost: number, ev: Event[]) {
   if (!s.owner.includes(lost) && s.nations[lost].alive) { s.nations[lost].alive = false; for (const u of s.units.filter((x) => x.n === lost)) remove(s, u, ev, s.current); ev.push({ type: 'eliminated', n: lost }); }
-  if (s.winner !== null) return; const c = getWorld(s.map).capitals, o = s.owner[c[0]];
-  if (c.every((p) => s.owner[p] === o) && s.owner.filter((x) => x === o).length >= s.owner.length * R.victoryShare) { s.winner = o; ev.push({ type: 'victory', n: o }); }
+  if (s.winner !== null) return; const c = getWorld(s.map).capitals, v = victoryRule(s.map), o = s.current;
+  if (c.filter((p) => s.owner[p] === o).length >= v.capitals && s.owner.filter((x) => x === o).length >= s.owner.length * v.share) { s.winner = o; ev.push({ type: 'victory', n: o }); }
 }
 export const heroReady = (s: State, n: number) => { const h = s.nations[n].hero; return h.state === 'ready' || (h.state === 'lost' && s.turn >= h.back); };
 /** 下回合開始時恢復的生命比例：攻擊過或在敵境為 0；只移動 5%；原地休息 10%，在城市 20% */
@@ -140,7 +143,7 @@ export function apply(s: State, c: Command): Event[] {
     me.gold -= cost; (c.what === 'commerce' ? s.com : s.ind)[c.at]++; ev.push({ type: 'built', at: c.at, what: c.what });
   } else {
     if (s.winner !== null) return ev; let n = s.current;
-    do { n = (n + 1) % 4; if (n === s.player) s.turn++; } while (!s.nations[n].alive); s.current = n;
+    do { n = (n + 1) % s.nations.length; if (n === s.player) s.turn++; } while (!s.nations[n].alive); s.current = n;
     const inc = income(s, n); s.nations[n].gold += inc.gold; s.nations[n].ind += inc.ind;
     const healed: [number, number][] = [];
     for (const u of s.units) if (u.n === n) { const t = stats(s, u), heal = Math.min(u.dmg, Math.ceil(t.max * restRate(s, u)) + t.regen); if (heal > 0) { u.dmg -= heal; healed.push([u.at, heal]); } u.moved = u.attacked = false; }
@@ -151,4 +154,4 @@ export function apply(s: State, c: Command): Event[] {
 }
 /** 0.2.x 存檔每國有四位英雄；已出戰的保留在部隊上，其餘改為各國專屬英雄。 */
 function upgrade(s: any): State { if (s?.saveVersion === 1 && Array.isArray(s.nations)) { s.nations.forEach((x: any, n: number) => { const id = DEFAULT_HEROES[n]; x.hero = { id, state: x.heroes?.[id]?.state === 'field' ? 'field' : 'ready' }; delete x.heroes; }); s.saveVersion = 2; } if (s?.saveVersion === 2 && Array.isArray(s.nations)) { for (const x of s.nations) if (x.hero) x.hero.back = x.hero.state === 'lost' ? s.turn + R.heroReturn : 0; s.saveVersion = 3; } return s; }
-export function parseSave(t: string): State { const s = upgrade(JSON.parse(t)); if (s?.saveVersion !== 3 || !Array.isArray(s.units) || s.owner?.length !== getWorld(s.map).provinces.length) throw Error('存檔格式不符'); const P = s.owner.length, int = (v: unknown, hi: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < hi; if (!s.owner.every((o) => int(o, 4)) || !int(s.player, 4) || !int(s.current, 4) || s.nations?.length !== 4 || !s.nations.every((x) => Object.hasOwn(H, x.hero?.id) && ['ready', 'field', 'lost'].includes(x.hero.state)) || s.com?.length !== P || s.ind?.length !== P || !s.units.every((u) => int(u.at, P) && int(u.n, 4) && Object.hasOwn(U, u.type) && (u.hero === null || Object.hasOwn(H, u.hero)))) throw Error('存檔內容有誤'); return s; }
+export function parseSave(t: string): State { const s = upgrade(JSON.parse(t)); if (s?.saveVersion !== 3 || !Array.isArray(s.units) || s.owner?.length !== getWorld(s.map).provinces.length) throw Error('存檔格式不符'); const P = s.owner.length, Q = getWorld(s.map).capitals.length, int = (v: unknown, hi: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < hi; if (!s.owner.every((o) => int(o, Q)) || !int(s.player, Q) || !int(s.current, Q) || s.nations?.length !== Q || !s.nations.every((x) => Object.hasOwn(H, x.hero?.id) && ['ready', 'field', 'lost'].includes(x.hero.state)) || s.com?.length !== P || s.ind?.length !== P || !s.units.every((u) => int(u.at, P) && int(u.n, Q) && Object.hasOwn(U, u.type) && (u.hero === null || Object.hasOwn(H, u.hero)))) throw Error('存檔內容有誤'); return s; }
