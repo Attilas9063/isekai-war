@@ -7,5 +7,5 @@
  "cityDef":{"city":0.2,"capital":0.4},
  "straitMove":2,"straitAttack":0.7,
  "riverAttack":0.85,"counter":0.6,"flankStep":0.1,"flankMax":0.3,
- "rest":{"land":0.1,"city":0.2,"moved":0.05},"heroReturn":5,"victory":{"4":{"capitals":4,"share":0.6},"8":{"capitals":6,"share":0.5}}
+ "rest":{"land":0.1,"city":0.2,"moved":0.05},"heroReturn":5,"chapter":{"gold":400,"industry":100}
 }

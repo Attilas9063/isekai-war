@@ -1,11 +1,10 @@
 import w200 from '../data/world_200.json';
-import w120 from '../data/world_120.json';
 import w400 from '../data/world_400.json';
 export type Terrain = 'plain' | 'forest' | 'hill' | 'mountain';
 export interface Province { id: string; name: string; stateId: string; terrain: Terrain; owner: number; gold: number; industry: number; city: 'capital' | 'city' | null; coastal: boolean; anchor: [number, number]; polygon: [number, number][]; neighbors: { id: string; border: 'river' | 'normal' | 'strait' }[] }
 export interface WorldData { id: string; name: string; width: number; height: number; states: { id: string; name: string }[]; rivers: [number, number][][]; /** 不可通行的山脈 */ barriers?: [number, number][][]; /** 各國開局額外重裝兵數，補償地理劣勢 */ aid?: number[]; provinces: Province[] }
 export interface World extends WorldData { adj: number[][]; river: Set<number>[]; strait: Set<number>[]; near: [number[][], number[][]]; stateOf: number[]; members: number[][]; capitals: number[] }
-const raw: Record<string, WorldData> = { world_200: w200 as unknown as WorldData, world_120: w120 as unknown as WorldData, world_400: w400 as unknown as WorldData };
+const raw: Record<string, WorldData> = { world_200: w200 as unknown as WorldData, world_400: w400 as unknown as WorldData };
 const cache = new Map<string, World>();
 /** 讀取地圖並建立相鄰、射程等查表。near[0]=距離1，near[1]=距離剛好2 */
 export function getWorld(id: string): World {

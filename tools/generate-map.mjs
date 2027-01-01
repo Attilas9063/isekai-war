@@ -121,4 +121,3 @@ function build({ id, name, N, W, H, seed }) {
   console.log(id, '郡', N, '州', S, '各國', best.sz, '河', rivers.length, 'KB', JSON.stringify(out).length / 1024 | 0, '平均鄰郡', (adj.reduce((a, m) => a + m.size, 0) / N).toFixed(2));
 }
 build({ id: 'world_200', name: '四方大陸', N: 200, W: 3200, H: 2000, seed: 20270 });
-build({ id: 'world_120', name: '內海諸州', N: 120, W: 2480, H: 1550, seed: 4117 });
