@@ -1,11 +1,18 @@
 {
  "stackLimit":5,"startGold":500,"startIndustry":100,"stateBonusGold":5,
- "commerce":{"max":5,"gain":2,"baseCost":30,"stepCost":10},
- "industry":{"max":3,"gain":1,"baseCost":60,"stepCost":40},
+ "slots":5,
+ "build":{
+  "commerce":{"name":"商業","gold":10,"industry":2,"gain":1},
+  "industry":{"name":"工廠","gold":5,"industry":5,"gain":1},
+  "camp":{"name":"兵營","gold":300,"industry":50},
+  "fort":{"name":"堡壘","gold":150,"industry":30,"def":0.1}
+ },
+ "campLevel":{"infantry":1,"archer":1,"cavalry":2,"heavy":2,"heavycav":3},"cityLevel":2,
  "moveCost":{"plain":1,"forest":1,"hill":1,"mountain":2},
- "terrainDef":{"plain":0,"forest":0.2,"hill":0.25,"mountain":0.4},
- "cityDef":{"city":0.2,"capital":0.4},
+ "terrainDef":{"plain":0,"forest":0.25,"hill":0.15,"mountain":0.4},
+ "cityDef":{"city":0.7,"capital":1},"defMax":1.5,
  "straitMove":2,"straitAttack":0.7,
  "riverAttack":0.85,"counter":0.6,"flankStep":0.1,"flankMax":0.3,
- "rest":{"land":0.1,"city":0.2,"moved":0.05},"heroReturn":5,"chapter":{"gold":400,"industry":100}
+ "rest":{"land":0.1,"city":0.2,"moved":0.05},"heroReturn":5,"chapter":{"gold":400,"industry":100},
+ "blocs":[{"name":"東方陣營","n":[0,6,7]},{"name":"西方陣營","n":[1,2,3]},{"name":"北方陣營","n":[4,5]}]
 }

@@ -6,4 +6,7 @@
  {"id":"fac_wood","name":"部落","capital":"鄧卡隆","color":"#4a8f45","motto":"根深千里，葉落成軍","hero":"warden","text":"#9fd48f","light":"#e9f7df"},
  {"id":"fac_isle","name":"城邦","capital":"波托維拉","color":"#d9718c","motto":"潮起則進，利至則興","hero":"captain","text":"#ffaec2","light":"#ffeaf0"},
  {"id":"fac_hold","name":"罪域","capital":"德拉莫克","color":"#9aa6ad","motto":"無王之地，強者為王","hero":"castellan","text":"#ccd6dc","light":"#f4f8fa"},
- {"id":"fac_crown","name":"王室","capital":"艾倫堡","color":"#cdb684","motto":"","hero":null,"text":"#ecd9ab","light":"#fffaf0"}]
+ {"id":"fac_crown","name":"王室","capital":"艾倫堡","color":"#cdb684","motto":"","hero":null,"text":"#ecd9ab","light":"#fffaf0"},
+ {"id":"fac_sigwart","name":"西格瓦特軍","capital":"施泰因瓦赫","color":"#c4702a","motto":"","hero":null,"text":"#f4b27c","light":"#fff0e2"},
+ {"id":"fac_konrad","name":"康拉德軍","capital":"法爾肯海姆","color":"#7c5230","motto":"","hero":null,"text":"#d8b08c","light":"#f8ecdf"},
+ {"id":"fac_adalbert","name":"阿達爾貝特軍","capital":"澤布呂克","color":"#1f8f8f","motto":"","hero":null,"text":"#8adada","light":"#e2f8f6"}]

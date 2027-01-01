@@ -23,7 +23,11 @@ const S: string[] = [ // 帝國：羽翼與直劍；教廷：日輪十字；王�
   `<circle cx="32" cy="35" r="24" fill="none" stroke="${L}" stroke-width="4.500"/><path d="M27 2h10v8H27z" fill="${L}"/><path d="M32 15l6 14 14 6-14 6-6 14-6-14-14-6 14-6z" fill="${L}"/><path d="M32 15l6 14 14 6H32zM32 55l-6-14-14-6h20z" fill="${M}"/><circle cx="32" cy="35" r="3.500" fill="${D}"/>`,
   `<path d="M30 52H9L4 16l12 12L27 8l3 7-4 9 6 9-5 8z" fill="${L}"/><path d="M36 52h19l5-36-12 12L37 8l-3 4 4 12-4 9 5 9z" fill="${M}"/><path d="M8 56h21l-1 5H8zM36 56h20v5H35z" fill="${L}"/><circle cx="5" cy="13" r="3" fill="${L}"/><circle cx="59" cy="13" r="3" fill="${M}"/>`,
   // 王室：未破的王冠
-  `<path d="M10 46L5 18l14 11L32 9l13 20 14-11-5 28z" fill="${D}"/><path d="M10 50h44v7H10z" fill="${D}"/><circle cx="5" cy="15" r="3.500" fill="${D}"/><circle cx="59" cy="15" r="3.500" fill="${D}"/><circle cx="32" cy="7" r="4" fill="${D}"/><circle cx="32" cy="38" r="4" fill="#a5322b"/>`];
+  `<path d="M10 46L5 18l14 11L32 9l13 20 14-11-5 28z" fill="${D}"/><path d="M10 50h44v7H10z" fill="${D}"/><circle cx="5" cy="15" r="3.500" fill="${D}"/><circle cx="59" cy="15" r="3.500" fill="${D}"/><circle cx="32" cy="7" r="4" fill="${D}"/><circle cx="32" cy="38" r="4" fill="#a5322b"/>`,
+  // 三位大公：關門、封印、湖獅（以獅掌與水紋表示）
+  `<path d="M6 58V14h9v6h7v-6h7v6h6v-6h7v6h7v-6h9v44H42V42a10 10 0 00-20 0v16z" fill="${L}"/><path d="M32 20h3v-6h7v6h7v-6h9v44H42V42a10 10 0 00-10-10z" fill="${M}"/><path d="M26 58V43a6 6 0 0112 0v15M32 38v20M26 47h12M26 53h12" fill="none" stroke="${L}" stroke-width="2.400"/>`,
+  `<circle cx="32" cy="32" r="25" fill="none" stroke="${L}" stroke-width="4"/><path d="M18 24c5-5 11-6 14-2 3-4 9-3 14 2l-3 17c-4 5-18 5-22 0z" fill="${L}"/><path d="M32 22c3-4 9-3 14 2l-3 17c-2 3-7 4-11 4z" fill="${M}"/><path d="M22 31h20M23 37h18" stroke="${D}" stroke-width="2.200"/>`,
+  `<path d="M32 30c9 0 14 7 12 13-2 5-7 4-12 4s-10 1-12-4c-2-6 3-13 12-13z" fill="${L}"/><path d="M32 30c9 0 14 7 12 13-2 5-7 4-12 4z" fill="${M}"/><ellipse cx="15" cy="27" rx="5" ry="7" fill="${L}"/><ellipse cx="26" cy="16" rx="5" ry="8" fill="${L}"/><ellipse cx="38" cy="16" rx="5" ry="8" fill="${M}"/><ellipse cx="49" cy="27" rx="5" ry="7" fill="${M}"/><path d="M8 56q6-5 12 0t12 0 12 0 12 0" fill="none" stroke="${L}" stroke-width="3.400"/>`];
 export const sealSvg = (n: number, size = 32) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">${S[n]}</svg>`;
 
 /** 製作者提供的英雄圖，由 tools/make-portraits.py 裁切。換圖時保持檔名即可。 */
