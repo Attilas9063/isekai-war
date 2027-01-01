@@ -2,10 +2,10 @@
  "stackLimit":5,"startGold":500,"startIndustry":100,"stateBonusGold":5,
  "slots":5,
  "build":{
-  "commerce":{"name":"商業","gold":10,"industry":2,"gain":1},
+  "commerce":{"name":"商業","gold":20,"industry":2,"gain":1},
   "industry":{"name":"工廠","gold":5,"industry":5,"gain":1},
   "camp":{"name":"兵營","gold":300,"industry":50},
-  "fort":{"name":"堡壘","gold":150,"industry":30,"def":0.1}
+  "fort":{"name":"堡壘","gold":300,"industry":50,"def":0.1}
  },
  "campLevel":{"infantry":1,"archer":1,"cavalry":2,"heavy":2,"heavycav":3},"cityLevel":2,
  "moveCost":{"plain":1,"forest":1,"hill":1,"mountain":2},
