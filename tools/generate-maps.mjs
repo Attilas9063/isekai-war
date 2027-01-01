@@ -3,6 +3,7 @@
 import { Delaunay } from 'd3-delaunay';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { rename } from './rename-places.mjs';
 const rngOf = (a) => () => { a |= 0; a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h; };
 const noise2 = (seed) => { const g = (x, y) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ seed; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; }, sm = (t) => t * t * (3 - 2 * t), n = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = sm(x - i), v = sm(y - j); return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v; }; return (x, y, o = 4) => { let s = 0, a = .5, t = 0; for (let k = 0; k < o; k++) { s += a * n(x, y); t += a; x *= 2.03; y *= 2.03; a *= .5; } return s / t; }; };
@@ -11,14 +12,14 @@ const SUF = { plain: '原野川陵田橋里屯', forest: '林森蔭柯', hill: '
 const G = (x, y, cx, cy, rx, ry) => Math.exp(-(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2));
 /** n 郡數、b 山脈郡數、frac 陸地比例、asp 寬高比；cast 參戰國家；seat 各國中心（0～1）；root 大陸起點與所屬國家；shape 地勢增減；wall 山脈偏好；sea 海峽上限、間距 */
 export const MAPS = {
-  world_ring: { name: '環海列國', n: 300, b: 24, frac: .46, asp: 1.55, cast: [0, 1, 2, 5, 6, 7], seat: [[.85, .36], [.15, .36], [.5, .86], [.17, .74], [.83, .74], [.5, .14]], shape: (x, y) => -3.2 * G(x, y, .5, .5, .2, .22), sea: [8, 420], tint: [150, 168, 104, .2] },
-  world_isles: { name: '千島之海', n: 240, b: 0, frac: .36, asp: 1.6, cast: [1, 2, 3, 4, 6, 7], seat: [[.17, .3], [.5, .76], [.5, .24], [.83, .3], [.83, .74], [.17, .74]], islands: true, shape: () => 0, sea: [16, 300], tint: [120, 168, 96, .45] },
+  world_ring: { name: '塞拉斯內海', n: 300, b: 24, frac: .46, asp: 1.55, cast: [0, 1, 2, 5, 6, 7], seat: [[.85, .36], [.15, .36], [.5, .86], [.17, .74], [.83, .74], [.5, .14]], shape: (x, y) => -3.2 * G(x, y, .5, .5, .2, .22), sea: [8, 420], tint: [150, 168, 104, .2] },
+  world_isles: { name: '柯爾群島', n: 240, b: 0, frac: .36, asp: 1.6, cast: [1, 2, 3, 4, 6, 7], seat: [[.17, .3], [.5, .76], [.5, .24], [.83, .3], [.83, .74], [.17, .74]], islands: true, shape: () => 0, sea: [16, 300], tint: [120, 168, 96, .45] },
   world_twin: { name: '雙子大陸', n: 320, b: 24, frac: .46, asp: 1.75, cast: [0, 3, 4, 5, 6, 7], seat: [[.3, .5], [.17, .2], [.83, .2], [.17, .8], [.83, .8], [.7, .5]], root: [[.2, .5, [0, 3, 5]], [.8, .5, [4, 6, 7]]], shape: (x) => -5 * G(x, 0, .5, 0, .03, 1), reach: 800, sea: [8, 300], tint: [176, 160, 110, .15] },
   world_cross: { name: '十字山脈', n: 280, b: 44, frac: .6, asp: 1.45, cast: [4, 5, 6, 7], seat: [[.78, .24], [.22, .76], [.78, .76], [.22, .24]], shape: () => 0, sea: [3, 500], tint: [150, 142, 130, .3] },
-  world_three: { name: '三足鼎立', n: 240, b: 28, frac: .55, asp: 1.3, cast: [0, 2, 4], seat: [[.5, .2], [.2, .74], [.8, .74]], shape: (x, y) => -2.2 * G(x, y, .5, .56, .08, .1), sea: [3, 500], tint: [188, 168, 96, .25] },
-  world_duel: { name: '南北對峙', n: 200, b: 16, frac: .55, asp: 1.15, cast: [3, 7], seat: [[.5, .22], [.5, .78]], shape: (x, y) => -1.4 * G(x, y, 0, .5, .14, .08) - 1.4 * G(x, y, 1, .5, .14, .08), sea: [3, 380], gate: 4, tint: [186, 196, 200, .3] },
-  world_corridor: { name: '萬里長廊', n: 260, b: 26, frac: .55, asp: 2.7, cast: [0, 1, 4, 6, 7], seat: [[.9, .5], [.1, .5], [.3, .5], [.7, .5], [.5, .5]], shape: (x, y) => .9 * Math.sin(x * 12) * (y - .5), sea: [4, 420], tint: [206, 168, 98, .5] },
-  world_center: { name: '中原逐鹿', n: 300, b: 34, frac: .56, asp: 1.45, cast: [0, 2, 3, 4, 5], seat: [[.8, .8], [.5, .5], [.2, .2], [.8, .2], [.2, .8]], shape: () => 0, sea: [4, 500], tint: [170, 170, 92, .25] },
+  world_three: { name: '三王之地', n: 240, b: 28, frac: .55, asp: 1.3, cast: [0, 2, 4], seat: [[.5, .2], [.2, .74], [.8, .74]], shape: (x, y) => -2.2 * G(x, y, .5, .56, .08, .1), sea: [3, 500], tint: [188, 168, 96, .25] },
+  world_duel: { name: '黑白疆界', n: 200, b: 16, frac: .55, asp: 1.15, cast: [3, 7], seat: [[.5, .22], [.5, .78]], shape: (x, y) => -1.4 * G(x, y, 0, .5, .14, .08) - 1.4 * G(x, y, 1, .5, .14, .08), sea: [3, 380], gate: 4, tint: [186, 196, 200, .3] },
+  world_corridor: { name: '商人長路', n: 260, b: 26, frac: .55, asp: 2.7, cast: [0, 1, 4, 6, 7], seat: [[.9, .5], [.1, .5], [.3, .5], [.7, .5], [.5, .5]], shape: (x, y) => .9 * Math.sin(x * 12) * (y - .5), sea: [4, 420], tint: [206, 168, 98, .5] },
+  world_center: { name: '風暴之心', n: 300, b: 34, frac: .56, asp: 1.45, cast: [0, 2, 3, 4, 5], seat: [[.8, .8], [.5, .5], [.2, .2], [.8, .2], [.2, .8]], shape: () => 0, sea: [4, 500], tint: [170, 170, 92, .25] },
 };
 export function attempt(id, seed, aid) {
   const c0 = MAPS[id], { cast, seat: SEAT } = c0, N = c0.n, B = c0.b, LAND = N + B, NAT = cast.length, area = LAND / c0.frac * 15333, W = Math.round(Math.sqrt(area * c0.asp) / 10) * 10, H = Math.round(area / W / 10) * 10, NP = (n) => PRE[cast[n]], scale = N / 400, ROOT = c0.islands ? SEAT.map(([x, y], n) => [x, y, [n]]) : c0.root ? c0.root.map(([x, y, l]) => [x, y, l.map((k) => cast.indexOf(k))]) : [[-1, -1, cast.map((_, n) => n)]];
@@ -87,5 +88,5 @@ export function attempt(id, seed, aid) {
   for (let n = 0; n < NAT; n++) for (let g = 0; g < 400 && inc(n) != target; g++) { const c = provinces.filter((p) => p.owner == cast[n] && !p.city), p = c[Math.floor(r() * c.length)], d = Math.sign(target - inc(n)); if (p.gold + d >= 2 && p.gold + d <= 5) p.gold += d; }
   return { out: { id, name: c0.name, width: W, height: H, tint: c0.tint, states: snames.map((nm, i) => ({ id: 'state_' + String(i + 1).padStart(2, '0'), name: nm })), rivers, aid: Array.from({ length: 8 }, (_, k) => cast.includes(k) ? (aid?.[cast.indexOf(k)] ?? 0) : 0), barriers: [...wall].map((i) => rd(polys[i])), provinces }, info: { seed, cnt, capD, straits: straits.length, pairs: [...pairs.keys()].map((k) => k + ':' + gates(k, wall)[0]).join(' '), states: snat.length, target } };
 }
-const save = (id, seed, aid) => { const x = attempt(id, seed, aid); if (!x) throw Error(`${id} 種子 ${seed} 不合格`); const j = JSON.stringify(x.out); writeFileSync(new URL(`../src/data/${id}.json`, import.meta.url), j); console.log(id, seed, x.info.cnt.join('/'), 'KB', j.length / 1024 | 0); };
+const save = (id, seed, aid) => { const x = attempt(id, seed, aid); if (!x) throw Error(`${id} 種子 ${seed} 不合格`); const j = JSON.stringify(rename(x.out)); writeFileSync(new URL(`../src/data/${id}.json`, import.meta.url), j); console.log(id, seed, x.info.cnt.join('/'), 'KB', j.length / 1024 | 0); };
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const [, , id, seed, aid] = process.argv; if (id === 'all') for (const [k, v] of Object.entries(JSON.parse(readFileSync(new URL('./maps.json', import.meta.url), 'utf8')))) save(k, v.seed, v.aid); else save(id, Number(seed), aid?.split(',').map(Number)); }

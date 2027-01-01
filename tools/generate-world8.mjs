@@ -2,6 +2,7 @@
 // aid 為各國開局額外重裝兵數，依自動對戰結果補償地理劣勢；換種子時要重新調整。
 import { Delaunay } from 'd3-delaunay';
 import { writeFileSync } from 'node:fs';
+import { rename } from './rename-places.mjs';
 const N = 400, B = 46, W = 4600, H = 2860, LAND = N + B, NAT = 8;
 const rngOf = (a) => () => { a |= 0; a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h; };
@@ -74,7 +75,7 @@ function attempt(seed) {
   // 各國基本收入拉到相近
   const inc = (n) => provinces.reduce((a, p) => a + (p.owner == n ? p.gold : 0), 0), target = Math.round(Array.from({ length: NAT }, (_, n) => inc(n)).reduce((a, b) => a + b) / NAT);
   for (let n = 0; n < NAT; n++) for (let g = 0; g < 400 && inc(n) != target; g++) { const c = provinces.filter((p) => p.owner == n && !p.city), p = c[Math.floor(r() * c.length)], d = Math.sign(target - inc(n)); if (p.gold + d >= 2 && p.gold + d <= 5) p.gold += d; }
-  return { out: { id: 'world_400', name: '八方大陸', width: W, height: H, nations: NAT, states: snames.map((nm, i) => ({ id: 'state_' + String(i + 1).padStart(2, '0'), name: nm })), rivers, aid: [3, 3, 0, 4, 1, 4, 4, 2], barriers: [...wall].map((i) => rd(polys[i])), provinces }, info: { seed, cnt, capD, straits: straits.length, pairs: [...pairs.keys()].map((k) => k + ':' + gates(k, wall)[0]).join(' '), states: snat.length, target } };
+  return { out: { id: 'world_400', name: '埃瑟蘭大陸', width: W, height: H, nations: NAT, states: snames.map((nm, i) => ({ id: 'state_' + String(i + 1).padStart(2, '0'), name: nm })), rivers, aid: [3, 3, 0, 4, 1, 4, 4, 2], barriers: [...wall].map((i) => rd(polys[i])), provinces }, info: { seed, cnt, capD, straits: straits.length, pairs: [...pairs.keys()].map((k) => k + ':' + gates(k, wall)[0]).join(' '), states: snat.length, target } };
 }
 const from = Number(process.argv[2] ?? 1); let res = null, t0 = Date.now(); for (let s = from; s < from + 400 && !res; s++) res = attempt(s); if (!res) throw Error('找不到合格地圖');
-writeFileSync(new URL('../src/data/world_400.json', import.meta.url), JSON.stringify(res.out)); console.log(res.info, 'KB', JSON.stringify(res.out).length / 1024 | 0, Date.now() - t0, 'ms');
+writeFileSync(new URL('../src/data/world_400.json', import.meta.url), JSON.stringify(rename(res.out))); console.log(res.info, 'KB', JSON.stringify(res.out).length / 1024 | 0, Date.now() - t0, 'ms');

@@ -1,9 +1,9 @@
-[{"id":"fac_east","name":"帝國","capital":"曦都","color":"#3b3440","motto":"黑旗所至，萬城俯首","hero":"duchess","text":"#b9a6c2","light":"#efe6f2"},
- {"id":"fac_west","name":"教廷","capital":"暮都","color":"#b3873a","motto":"聖火不熄，信眾為牆","hero":"pope","text":"#eac06a","light":"#fff0cc"},
- {"id":"fac_south","name":"王國","capital":"炎都","color":"#3a73c2","motto":"一劍守城，萬民為盾","hero":"king","text":"#95bff7","light":"#e3efff"},
- {"id":"fac_north","name":"聖域","capital":"霜都","color":"#a98bd6","motto":"霜星長明，凡心不染","hero":"saint","text":"#d2baf7","light":"#f6eeff"},
- {"id":"fac_steppe","name":"蠻族","capital":"烈都","color":"#b5392f","motto":"戰鼓未歇，疆土未止","hero":"khan","text":"#ff9d90","light":"#ffe5df"},
- {"id":"fac_wood","name":"部落","capital":"楓都","color":"#4a8f45","motto":"根深千里，葉落成軍","hero":"warden","text":"#9fd48f","light":"#e9f7df"},
- {"id":"fac_isle","name":"城邦","capital":"潮都","color":"#d9718c","motto":"潮起則進，利至則興","hero":"captain","text":"#ffaec2","light":"#ffeaf0"},
- {"id":"fac_hold","name":"罪域","capital":"鏽都","color":"#9aa6ad","motto":"無王之地，強者為王","hero":"castellan","text":"#ccd6dc","light":"#f4f8fa"},
- {"id":"fac_crown","name":"王室","capital":"曦都","color":"#cdb684","motto":"","hero":null,"text":"#ecd9ab","light":"#fffaf0"}]
+[{"id":"fac_east","name":"帝國","capital":"艾倫堡","color":"#3b3440","motto":"夜幕所至，萬城俯首","hero":"duchess","text":"#b9a6c2","light":"#efe6f2"},
+ {"id":"fac_west","name":"教廷","capital":"聖奧瑞安","color":"#b3873a","motto":"聖火不熄，信眾為牆","hero":"pope","text":"#eac06a","light":"#fff0cc"},
+ {"id":"fac_south","name":"王國","capital":"洛恩斯頓","color":"#3a73c2","motto":"一劍守城，萬民為盾","hero":"king","text":"#95bff7","light":"#e3efff"},
+ {"id":"fac_north","name":"聖域","capital":"伊瑟海姆","color":"#a98bd6","motto":"霜星長明，凡心不染","hero":"saint","text":"#d2baf7","light":"#f6eeff"},
+ {"id":"fac_steppe","name":"蠻族","capital":"拉茲戈羅德","color":"#b5392f","motto":"戰鼓未歇，疆土未止","hero":"khan","text":"#ff9d90","light":"#ffe5df"},
+ {"id":"fac_wood","name":"部落","capital":"鄧卡隆","color":"#4a8f45","motto":"根深千里，葉落成軍","hero":"warden","text":"#9fd48f","light":"#e9f7df"},
+ {"id":"fac_isle","name":"城邦","capital":"波托維拉","color":"#d9718c","motto":"潮起則進，利至則興","hero":"captain","text":"#ffaec2","light":"#ffeaf0"},
+ {"id":"fac_hold","name":"罪域","capital":"德拉莫克","color":"#9aa6ad","motto":"無王之地，強者為王","hero":"castellan","text":"#ccd6dc","light":"#f4f8fa"},
+ {"id":"fac_crown","name":"王室","capital":"艾倫堡","color":"#cdb684","motto":"","hero":null,"text":"#ecd9ab","light":"#fffaf0"}]

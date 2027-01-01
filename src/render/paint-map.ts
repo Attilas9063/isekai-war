@@ -4,12 +4,12 @@ const rng = (a: number) => () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t), css = (c: number[], a = 1) => `rgba(${c.map((v) => v | 0).join()},${a})`;
 export const pathOf = (pl: [number, number][]) => { const p = new Path2D(); pl.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); return p; };
 export const inside = (pl: [number, number][], x: number, y: number) => { let c = false; for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) { const [a, b] = pl[i], [d, e] = pl[j]; if (b > y !== e > y && x < (d - a) * (y - b) / (e - b) + a) c = !c; } return c; };
-/** p、q 為郡編號；超過郡數的是不可通行的山脈，q=-1 表示海岸 */
+/** p、q 為領地編號；超過領地數的是不可通行的山脈，q=-1 表示海岸 */
 export interface Seg { a: [number, number]; b: [number, number]; p: number; q: number } // q=-1 表示海岸
 export function segments(w: World): Seg[] {
   const m = new Map<string, Seg>(); [...w.provinces.map((x) => x.polygon), ...(w.barriers ?? [])].forEach((pl, p) => pl.forEach((a, k) => { const b = pl[(k + 1) % pl.length], A = a.join(), B = b.join(), key = A < B ? A + '|' + B : B + '|' + A, s = m.get(key); if (s) s.q = p; else m.set(key, { a, b, p, q: -1 }); })); return [...m.values()];
 }
-/** 將地形、海洋、河流與靜態郡界畫成一張底圖。 */
+/** 將地形、海洋、河流與靜態領地界畫成一張底圖。 */
 export function paintMap(w: World, scale: number, segs: Seg[]) {
   const cv = document.createElement('canvas'); cv.width = Math.round(w.width * scale); cv.height = Math.round(w.height * scale);
   const g = cv.getContext('2d')!, r = rng(99), W = w.width, H = w.height; g.scale(scale, scale); g.lineJoin = g.lineCap = 'round';
@@ -36,7 +36,7 @@ export function paintMap(w: World, scale: number, segs: Seg[]) {
   // 河流
   const riv = (c: string, a: number, b: number) => { for (const pts of w.rivers) for (let i = 1; i < pts.length; i++) { const t = i / pts.length; g.strokeStyle = c; g.lineWidth = a + (b - a) * t; g.beginPath(); g.moveTo(...pts[i - 1]); g.lineTo(...pts[i]); g.stroke(); } };
   g.save(); g.clip(land); riv('#2f5f63', 5, 13); riv('#62a6a6', 2.5, 9); g.restore();
-  // 郡界、州界
+  // 領地界、州界
   const isR = new Set(w.rivers.flatMap((p) => p.map((v) => v.join()))), pb = new Path2D(), sb = new Path2D(); for (const s of segs) if (s.q >= 0) { if (s.p >= np && s.q >= np) continue; const t = s.p >= np || s.q >= np || w.stateOf[s.p] !== w.stateOf[s.q] ? sb : pb; if (isR.has(s.a.join()) && isR.has(s.b.join())) continue; t.moveTo(...s.a); t.lineTo(...s.b); }
   g.strokeStyle = 'rgba(50,38,22,.42)'; g.lineWidth = 1.5; g.stroke(pb); g.strokeStyle = 'rgba(244,232,196,.35)'; g.lineWidth = 6; g.stroke(sb); g.strokeStyle = 'rgba(50,34,20,.8)'; g.lineWidth = 2.8; g.stroke(sb);
   g.strokeStyle = '#473a26'; g.lineWidth = 2.4; g.stroke(coast);

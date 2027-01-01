@@ -8,18 +8,18 @@ export type UnitType = keyof typeof U; export type HeroId = keyof typeof H;
 export const UNITS = U, HEROES = H as Record<HeroId, { name: string; gold: number; atk: number; def: number; hp: number; aura: { hp?: number; def?: number; atk?: number; regen?: number }; text: string; title: string; story: string }>, RULES = R;
 export const UNIT_TYPES = Object.keys(U) as UnitType[], HERO_IDS = Object.keys(H) as HeroId[];
 export interface Unit { id: number; n: number; type: UnitType; at: number; dmg: number; moved: boolean; attacked: boolean; hero: HeroId | null }
-export interface Nation { gold: number; ind: number; alive: boolean; /** 每國一位英雄；lost 代表戰敗，到第 back 回合才能在國都重新招募 */ hero: { id: HeroId; state: 'ready' | 'field' | 'lost'; back: number } }
-/** conquest 攻陷全部國都；dominion 統治全部州郡；annihilate 消滅所有敵軍；story 依劇情章節 */
+export interface Nation { gold: number; ind: number; alive: boolean; /** 每國一位英雄；lost 代表戰敗，到第 back 回合才能在首都重新招募 */ hero: { id: HeroId; state: 'ready' | 'field' | 'lost'; back: number } }
+/** conquest 攻陷全部首都；dominion 統治全部領地；annihilate 消滅所有敵軍；story 依劇情章節 */
 export type Mode = 'conquest' | 'dominion' | 'annihilate' | 'story';
 export const MODES: Mode[] = ['conquest', 'dominion', 'annihilate'];
 /** 劇情進度：目前章節、本章開始回合 */
 export interface Story { ch: number; since: number }
-/** states：須全部佔領的州名；gone：須滅亡的國家 */
+/** states：須全部佔領的省名；gone：須滅亡的國家 */
 export interface Goal { land?: number; capitals?: number[]; hold?: number; states?: string[]; gone?: number }
-/** 只在帝國劇情登場的王室，接在八國之後；國都與帝國同為曦都 */
+/** 只在帝國劇情登場的王室，接在八國之後；首都與帝國同為艾倫堡 */
 export const CROWN = 8;
-/** 開局改寫：各州歸屬，以及列出的部隊（帝國原有部隊全部取代） */
-export interface Opening { land: Record<string, number>; gold: number; /** 各章依序開放的戰區（州名），累加 */ fronts: string[][]; units: [number, UnitType, string, HeroId?][] }
+/** 開局改寫：各省歸屬，以及列出的部隊（帝國原有部隊全部取代） */
+export interface Opening { land: Record<string, number>; gold: number; /** 各章依序開放的戰區（省名），累加 */ fronts: string[][]; units: [number, UnitType, string, HeroId?][] }
 /** say／done 為對話；開頭寫「英雄代號:」時由該英雄說話，否則是本國英雄 */
 export const CAMPAIGNS = C as unknown as { title: string; intro: string; setup?: Opening; chapters: { t: string; goal: Goal; say: string[]; done: string[] }[] }[];
 export interface State { saveVersion: 5; mode: Mode; story: Story | null; map: string; rng: number; turn: number; player: number; current: number; owner: number[]; com: number[]; ind: number[]; units: Unit[]; nextId: number; nations: Nation[]; winner: number | null }
@@ -35,7 +35,7 @@ export type Event =
   | { type: 'eliminated'; n: number } | { type: 'turn'; n: number; turn: number; gold: number; ind: number } | { type: 'chapter'; ch: number } | { type: 'victory'; n: number };
 
 export const DEFAULT_HEROES = N.flatMap((x) => x.hero ? [x.hero] : []) as HeroId[];
-/** 該國的國都；王室沒有自己的國都，以曦都計 */
+/** 該國的首都；王室沒有自己的首都，以艾倫堡計 */
 export const capitalOf = (w: World, n: number) => w.capitals[n === CROWN ? 0 : n];
 export interface Setup { heroes?: HeroId[]; gold?: number; mode?: Mode }
 export function newGame(map: string, player: number, seed: number, o: Setup = {}): State {
@@ -45,7 +45,7 @@ export function newGame(map: string, player: number, seed: number, o: Setup = {}
     nations: w.capitals.map((_, n) => ({ gold: o.gold ?? R.startGold, ind: R.startIndustry, alive: w.cast.includes(n), hero: { id: heroes[n], state: w.cast.includes(n) ? 'field' as const : 'ready' as const, back: 0 } })) };
   for (const n of w.cast) {
     const cap = w.capitals[n]; (['heavy', 'cavalry', 'archer', 'infantry'] as UnitType[]).forEach((t) => spawn(s, n, t, cap));
-    // 各國兵力相同：離敵境最近的六座州城各有守軍
+    // 各國兵力相同：離敵境最近的六座城市各有守軍
     const front = w.provinces.flatMap((p, i) => p.city === 'city' && p.owner === n ? [i] : []).map((i) => [frontDist(s, w, i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[1]);
     const bag: UnitType[][] = [['infantry', 'cavalry'], ['infantry', 'archer'], ['infantry', 'infantry'], ['cavalry'], ['infantry']];
     for (let k = 0; k < (w.aid?.[n] ?? 0); k++) spawn(s, n, 'heavy', front[k % front.length]);
@@ -82,11 +82,11 @@ export const buildCost = (s: State, at: number, what: 'commerce' | 'industry') =
 
 /** 帝國劇情的內戰期間（前四章）：帝國與王室只在帝國境內交戰，他國不介入 */
 export const civilWar = (s: State) => !!s.story && s.nations.length > CROWN && s.story.ch < 4;
-/** 內戰目前開放的州 */
+/** 內戰目前開放的行省 */
 export const fronts = (s: State) => CAMPAIGNS[s.player].setup!.fronts.slice(0, s.story!.ch + 1).flat();
-/** 內戰期間不可進入或攻擊的郡；自己的領土一律可通行 */
+/** 內戰期間不可進入或攻擊的領地；自己的領土一律可通行 */
 export function barred(s: State, n: number, p: number) { if (!civilWar(s)) return false; if (s.owner[p] === n) return false; const w = getWorld(s.map), inside = w.provinces[p].owner === s.player; if (n !== s.player && n !== CROWN) return inside; if (!inside || (n === CROWN && s.story!.ch === 0)) return true; return n === s.player && !fronts(s).includes(w.states[w.stateOf[p]].name); }
-/** 可停留的郡 → 路徑（不含起點） */
+/** 可停留的領地 → 路徑（不含起點） */
 export function reachable(s: State, u: Unit): Map<number, number[]> {
   const out = new Map<number, number[]>(); if (u.moved || u.attacked) return out;
   const w = getWorld(s.map), mov = U[u.type].move, count = new Map<number, number>(), foe = new Set<number>();
@@ -107,7 +107,7 @@ export function reachable(s: State, u: Unit): Map<number, number[]> {
 }
 export const dist = (w: World, a: number, b: number) => w.near[0][a].includes(b) ? 1 : w.near[1][a].includes(b) ? 2 : 9;
 export const inRange = (w: World, t: UnitType, a: number, b: number) => { const d = dist(w, a, b), r = U[t].range; return d >= r[0] && d <= r[1]; };
-/** 從某郡能打到的敵軍所在郡 */
+/** 從某領地能打到的敵軍所在領地 */
 export function attackable(s: State, u: Unit, from = u.at) { const w = getWorld(s.map), [lo, hi] = U[u.type].range, r: number[] = []; for (let d = lo; d <= hi; d++) r.push(...w.near[d - 1][from]); const foe = new Set(s.units.filter((o) => o.n !== u.n).map((o) => o.at)); return r.filter((p) => foe.has(p) && !barred(s, u.n, p)); }
 /** 弓兵以外的攻擊者須先擊破非弓兵的前排 */
 export function legalTargets(s: State, u: Unit, at: number) { const l = s.units.filter((o) => o.at === at && o.n !== u.n); if (u.type === 'archer') return l; const f = l.filter((o) => o.type !== 'archer'); return f.length ? f : l; }
@@ -132,15 +132,15 @@ function remove(s: State, u: Unit, ev: Event[], by: number) { s.units = s.units.
 export interface Progress { text: string; now: number; need: number; unit: string; left?: boolean }
 export function goals(s: State, n = s.player): Progress[] {
   const w = getWorld(s.map), caps = (l: number[]) => l.filter((i) => s.owner[w.capitals[i]] === n).length, land = s.owner.filter((o) => o === n).length;
-  if (s.mode === 'conquest') return [{ text: '攻陷各國國都', now: caps(w.cast), need: w.cast.length, unit: '座' }];
-  if (s.mode === 'dominion') return [{ text: '統治全部州郡', now: land, need: s.owner.length, unit: '郡' }];
+  if (s.mode === 'conquest') return [{ text: '攻陷各國首都', now: caps(w.cast), need: w.cast.length, unit: '座' }];
+  if (s.mode === 'dominion') return [{ text: '統治全部領地', now: land, need: s.owner.length, unit: '塊領地' }];
   if (s.mode === 'annihilate') return [{ text: '殘餘敵軍', now: s.units.filter((u) => u.n !== n).length, need: 0, unit: '支', left: true }];
   const st = s.story!, g = CAMPAIGNS[s.player].chapters[st.ch].goal, out: Progress[] = [];
   if (g.hold) out.push({ text: `守住${w.provinces[w.capitals[n]].name}`, now: Math.min(g.hold, s.turn - st.since), need: g.hold, unit: '回合' });
-  for (const q of g.states ?? []) { const m = w.members[w.states.findIndex((x) => x.name === q)]; out.push({ text: `佔領${q}`, now: m.filter((i) => s.owner[i] === n).length, need: m.length, unit: '郡' }); }
+  for (const q of g.states ?? []) { const m = w.members[w.states.findIndex((x) => x.name === q)]; out.push({ text: `佔領${q}`, now: m.filter((i) => s.owner[i] === n).length, need: m.length, unit: '塊領地' }); }
   if (g.gone !== undefined) out.push({ text: `消滅${N[g.gone].name}`, now: s.nations[g.gone]?.alive ? 0 : 1, need: 1, unit: '' });
-  if (g.capitals) { const other = g.capitals.filter((i) => i !== n); for (const i of other.length < 5 ? other : []) out.push({ text: `攻下${w.provinces[w.capitals[i]].name}`, now: caps([i]), need: 1, unit: '' }); if (other.length >= 5) out.push({ text: '攻陷各國國都', now: caps(g.capitals), need: g.capitals.length, unit: '座' }); else if (other.length < g.capitals.length) out.push({ text: `${caps([n]) ? '保有' : '攻下'}${w.provinces[w.capitals[n]].name}`, now: caps([n]), need: 1, unit: '' }); }
-  if (g.land) out.push({ text: '控制領土', now: land, need: g.land, unit: '郡' });
+  if (g.capitals) { const other = g.capitals.filter((i) => i !== n); for (const i of other.length < 5 ? other : []) out.push({ text: `攻下${w.provinces[w.capitals[i]].name}`, now: caps([i]), need: 1, unit: '' }); if (other.length >= 5) out.push({ text: '攻陷各國首都', now: caps(g.capitals), need: g.capitals.length, unit: '座' }); else if (other.length < g.capitals.length) out.push({ text: `${caps([n]) ? '保有' : '攻下'}${w.provinces[w.capitals[n]].name}`, now: caps([n]), need: 1, unit: '' }); }
+  if (g.land) out.push({ text: '控制領土', now: land, need: g.land, unit: '塊領地' });
   return out;
 }
 const met = (s: State, n: number) => goals(s, n).every((g) => g.left ? g.now === 0 : g.now >= g.need);
@@ -152,7 +152,7 @@ function checkWin(s: State, ev: Event[]) {
   if (s.mode !== 'story') { if (met(s, o)) { s.winner = o; ev.push({ type: 'victory', n: o }); } return; }
   const st = s.story!; if (o !== s.player) return; if (s.owner[getWorld(s.map).capitals[o]] !== o) st.since = s.turn; if (!met(s, o)) return;
   ev.push({ type: 'chapter', ch: st.ch });
-  // 曦都易主：王室國庫歸帝國，守軍散去一半，州城收入也斷了來源
+  // 艾倫堡易主：王室國庫歸帝國，守軍散去一半，城市收入也斷了來源
   const crown = s.nations[CROWN]; if (crown && st.ch === 2) { s.nations[o].gold += crown.gold; s.nations[o].ind += crown.ind; crown.gold = crown.ind = 0; let k = 0; s.units = s.units.filter((u) => u.n !== CROWN || k++ % 2 === 1); }
   if (st.ch + 1 < CAMPAIGNS[o].chapters.length) { st.ch++; st.since = s.turn; s.nations[o].gold += R.chapter.gold; s.nations[o].ind += R.chapter.industry; } else { s.winner = o; ev.push({ type: 'victory', n: o }); }
 }
@@ -178,16 +178,16 @@ export function apply(s: State, c: Command): Event[] {
     }
     u.attacked = true; ev.unshift({ type: 'hit', from, to, unit: u.id, target: t.id, dmg, counter, killed, lost, n: u.n, tn: t.n });
   } else if (c.type === 'RECRUIT') {
-    const b = U[c.unitType]; if (s.owner[c.at] !== s.current || !w.provinces[c.at].city) bad('只能在自己的州城或國都招募'); if (unitsAt(s, c.at).length >= R.stackLimit) bad('這個郡已有 5 支部隊'); if (me.gold < b.gold || me.ind < b.industry) bad('資源不足');
+    const b = U[c.unitType]; if (s.owner[c.at] !== s.current || !w.provinces[c.at].city) bad('只能在自己的城市或首都招募'); if (unitsAt(s, c.at).length >= R.stackLimit) bad('這塊領地已有 5 支部隊'); if (me.gold < b.gold || me.ind < b.industry) bad('資源不足');
     me.gold -= b.gold; me.ind -= b.industry; spawn(s, s.current, c.unitType, c.at, true); ev.push({ type: 'recruited', at: c.at, n: s.current, unitType: c.unitType });
   } else if (c.type === 'HERO') {
-    const u = mine(c.unit), h = me.hero, cost = HEROES[h.id].gold; if (u.hero) bad('這支部隊已有英雄'); if (!heroReady(s, s.current)) bad(h.state === 'field' ? '英雄已經出戰' : `英雄要到第 ${h.back} 回合才能回來`); if (u.at !== w.capitals[s.current] || s.owner[u.at] !== s.current) bad('只能在自己的國都招募英雄'); if (me.gold < cost) bad('金幣不足');
+    const u = mine(c.unit), h = me.hero, cost = HEROES[h.id].gold; if (u.hero) bad('這支部隊已有英雄'); if (!heroReady(s, s.current)) bad(h.state === 'field' ? '英雄已經出戰' : `英雄要到第 ${h.back} 回合才能回來`); if (u.at !== w.capitals[s.current] || s.owner[u.at] !== s.current) bad('只能在自己的首都招募英雄'); if (me.gold < cost) bad('金幣不足');
     me.gold -= cost; u.hero = h.id; h.state = 'field'; ev.push({ type: 'heroJoined', n: s.current, hero: h.id, at: u.at });
   } else if (c.type === 'TRANSFER') {
-    const u = mine(c.unit), t = mine(c.to); if (!u.hero) bad('這支部隊沒有英雄'); if (t.hero) bad('對方部隊已有英雄'); if (t.at !== u.at || t === u) bad('英雄只能換到同一郡的部隊'); if (u.moved || u.attacked) bad('英雄的部隊本回合已行動，下回合才能換隊');
+    const u = mine(c.unit), t = mine(c.to); if (!u.hero) bad('這支部隊沒有英雄'); if (t.hero) bad('對方部隊已有英雄'); if (t.at !== u.at || t === u) bad('英雄只能換到同一領地的部隊'); if (u.moved || u.attacked) bad('英雄的部隊本回合已行動，下回合才能換隊');
     t.hero = u.hero; u.hero = null; ev.push({ type: 'heroMoved', n: u.n, hero: t.hero!, at: u.at });
   } else if (c.type === 'BUILD') {
-    if (s.owner[c.at] !== s.current) bad('這不是你的郡'); const cost = buildCost(s, c.at, c.what) ?? bad('已升到最高級'); if (me.gold < cost) bad('金幣不足');
+    if (s.owner[c.at] !== s.current) bad('這不是你的領地'); const cost = buildCost(s, c.at, c.what) ?? bad('已升到最高級'); if (me.gold < cost) bad('金幣不足');
     me.gold -= cost; (c.what === 'commerce' ? s.com : s.ind)[c.at]++; ev.push({ type: 'built', at: c.at, what: c.what });
   } else {
     if (s.winner !== null) return ev; let n = s.current;

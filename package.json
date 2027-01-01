@@ -1,6 +1,6 @@
 {
   "name": "isekai-war",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "異世界戰爭：原創單機回合制大戰略網頁遊戲",
   "scripts": {
     "test": "vitest run",

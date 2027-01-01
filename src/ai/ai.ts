@@ -15,7 +15,7 @@ export function* aiTurn(s: State): Generator<Event[]> {
   const toGoal = field(goals.length ? goals : city.length ? city : s.owner.flatMap((o, i) => o === foe ? [i] : [])), toFoe = field(s.owner.flatMap((o, i) => o === foe ? [i] : []));
   const threat = (p: number) => { let t = 0; for (const q of w.adj[p]) for (const o of s.units) if (o.at === q && o.n !== n) t += UNITS[o.type].atk; return t; };
   const cap = capitalOf(w, n), toCap = field([cap]);
-  // 敵軍逼近國都時全軍回防
+  // 敵軍逼近首都時全軍回防
   const alarm = s.owner[cap] !== n || s.units.filter((u) => u.n !== n && toCap[u.at] <= 3).length >= 2;
   const mine = () => s.units.filter((u) => u.n === n);
   const order = mine().sort((a, b) => (b.type === 'archer' ? 1e3 : UNITS[b.type].gold) - (a.type === 'archer' ? 1e3 : UNITS[a.type].gold)).map((u) => u.id);
@@ -34,7 +34,7 @@ export function* aiTurn(s: State): Generator<Event[]> {
     if (best.to !== home) yield go({ type: 'MOVE', unit: id, to: best.to });
     if (best.tgt && s.winner === null) yield go({ type: 'ATTACK', unit: id, target: best.tgt.id });
   };
-  // 英雄換到同郡更強、還沒行動的部隊
+  // 英雄換到同一領地更強、還沒行動的部隊
   const lead = mine().find((u) => u.hero && !u.moved && !u.attacked), better = lead && unitsAt(s, lead.at).filter((u) => u.n === n && !u.hero && !u.moved && UNITS[u.type].gold > UNITS[lead.type].gold).sort((x, y) => UNITS[y.type].gold - UNITS[x.type].gold)[0];
   if (lead && better) yield go({ type: 'TRANSFER', unit: lead.id, to: better.id });
   for (const id of order) { yield* act(id); if (s.winner !== null) return; }
