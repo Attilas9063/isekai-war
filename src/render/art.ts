@@ -19,7 +19,7 @@ export const sealSvg = (n: number, size = 32) => `<svg xmlns="http://www.w3.org/
 
 /** 製作者提供的英雄圖，由 tools/make-portraits.py 裁切。換圖時保持檔名即可。 */
 const IMG = import.meta.glob<string>('../assets/heroes/*.webp', { eager: true, query: '?url', import: 'default' });
-export const heroImg = (h: HeroId, face = false) => IMG[`../assets/heroes/${h}${face ? '-face' : ''}.webp`];
+export const heroImg = (h: HeroId, kind: '' | 'face' | 'full' | 'defeat' = '') => IMG[`../assets/heroes/${h}${kind && '-' + kind}.webp`] as string | undefined;
 export const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 export function rasterize(svg: string, w: number, h: number): Promise<HTMLCanvasElement> {
   return new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d')!.drawImage(i, 0, 0, w, h); ok(c); }; i.onerror = no; i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });

@@ -13,7 +13,7 @@ export class View {
   async init(host: HTMLElement) {
     await this.app.init({ resizeTo: host, background: '#113740', antialias: true, preference: 'webgl', resolution: Math.min(2, devicePixelRatio || 1), autoDensity: true }); host.append(this.app.canvas);
     this.root.addChild(this.pol, this.fl, this.hi, this.sts, this.labs, this.toks, this.fx); this.app.stage.addChild(this.root);
-    for (let n = 0; n < 4; n++) { this.tex[n] = []; for (const t of UNIT_TYPES) this.tex[n].push(Texture.from(await this.disc(n, unitSvg(t, 256)))); this.htex[n] = {} as Record<HeroId, Texture>; for (const h of HERO_IDS) this.htex[n][h] = Texture.from(this.medal(n, await loadImage(heroImg(h, true)))); }
+    for (let n = 0; n < 4; n++) { this.tex[n] = []; for (const t of UNIT_TYPES) this.tex[n].push(Texture.from(await this.disc(n, unitSvg(t, 256)))); this.htex[n] = {} as Record<HeroId, Texture>; for (const h of HERO_IDS) this.htex[n][h] = Texture.from(this.medal(n, await loadImage(heroImg(h, 'face')!))); }
     const el = this.app.canvas; let d: { x: number; y: number; rx: number; ry: number; go: boolean } | null = null;
     el.addEventListener('pointerdown', (e) => { if (e.button !== 2) { d = { x: e.clientX, y: e.clientY, rx: this.root.x, ry: this.root.y, go: false }; el.setPointerCapture(e.pointerId); } });
     el.addEventListener('pointermove', (e) => { if (d) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) d.go = true; if (d.go) { this.root.position.set(d.rx + e.clientX - d.x, d.ry + e.clientY - d.y); this.clamp(); this.onHover(-1, 0, 0); return; } } this.onHover(this.pick(e), e.clientX, e.clientY); });

@@ -1,28 +1,32 @@
 import U from '../data/units.json';
 import H from '../data/heroes.json';
 import R from '../data/rules.json';
+import N from '../data/nations.json';
 import { getWorld, type World } from './world';
 export type UnitType = keyof typeof U; export type HeroId = keyof typeof H;
-export const UNITS = U, HEROES = H as Record<HeroId, { name: string; gold: number; atk: number; def: number; hp: number; skill: string; aura: { hp?: number; def?: number; atk?: number; regen?: number }; text: string}>, RULES = R;
+export const UNITS = U, HEROES = H as Record<HeroId, { name: string; gold: number; atk: number; def: number; hp: number; skill: string; aura: { hp?: number; def?: number; atk?: number; regen?: number }; text: string; title: string; story: string }>, RULES = R;
 export const UNIT_TYPES = Object.keys(U) as UnitType[], HERO_IDS = Object.keys(H) as HeroId[];
 export interface Unit { id: number; n: number; type: UnitType; at: number; dmg: number; moved: boolean; attacked: boolean; hero: HeroId | null }
-export interface Nation { gold: number; ind: number; alive: boolean; heroes: Record<HeroId, { state: 'ready' | 'field' | 'fallen'; until: number }> }
-export interface State { saveVersion: 1; map: string; rng: number; turn: number; player: number; current: number; owner: number[]; com: number[]; ind: number[]; units: Unit[]; nextId: number; nations: Nation[]; winner: number | null }
+export interface Nation { gold: number; ind: number; alive: boolean; /** 每國一位英雄；lost 代表已戰敗，永久離場 */ hero: { id: HeroId; state: 'ready' | 'field' | 'lost' } }
+export interface State { saveVersion: 2; map: string; rng: number; turn: number; player: number; current: number; owner: number[]; com: number[]; ind: number[]; units: Unit[]; nextId: number; nations: Nation[]; winner: number | null }
 export type Command =
   | { type: 'MOVE'; unit: number; to: number } | { type: 'ATTACK'; unit: number; target: number }
-  | { type: 'RECRUIT'; at: number; unitType: UnitType } | { type: 'HERO'; unit: number; hero: HeroId }
+  | { type: 'RECRUIT'; at: number; unitType: UnitType } | { type: 'HERO'; unit: number }
   | { type: 'BUILD'; at: number; what: 'commerce' | 'industry' } | { type: 'END_TURN' };
 export type Event =
   | { type: 'moved'; unit: number; n: number; path: number[] } | { type: 'captured'; at: number; n: number; from: number }
   | { type: 'hit'; from: number; to: number; unit: number; target: number; dmg: number; counter: number; killed: boolean; lost: boolean; n: number; tn: number }
-  | { type: 'heroFell'; n: number; hero: HeroId } | { type: 'heroJoined'; n: number; hero: HeroId; at: number }
+  | { type: 'heroFell'; n: number; hero: HeroId; at: number; by: number } | { type: 'heroJoined'; n: number; hero: HeroId; at: number }
   | { type: 'recruited'; at: number; n: number; unitType: UnitType } | { type: 'built'; at: number; what: string }
   | { type: 'eliminated'; n: number } | { type: 'turn'; n: number; turn: number; gold: number; ind: number } | { type: 'victory'; n: number };
 
-export function newGame(map: string, player: number, seed: number): State {
+export const DEFAULT_HEROES = N.map((x) => x.hero) as HeroId[];
+export interface Setup { heroes?: HeroId[]; gold?: number; deploy?: boolean }
+export function newGame(map: string, player: number, seed: number, o: Setup = {}): State {
+  const heroes = o.heroes ?? DEFAULT_HEROES;
   const w = getWorld(map);
-  const s: State = { saveVersion: 1, map, rng: seed | 0, turn: 1, player, current: player, owner: w.provinces.map((p) => p.owner), com: w.provinces.map(() => 0), ind: w.provinces.map(() => 0), units: [], nextId: 1, winner: null,
-    nations: [0, 1, 2, 3].map(() => ({ gold: R.startGold, ind: R.startIndustry, alive: true, heroes: Object.fromEntries(HERO_IDS.map((h) => [h, { state: 'ready', until: 0 }])) as Nation['heroes'] })) };
+  const s: State = { saveVersion: 2, map, rng: seed | 0, turn: 1, player, current: player, owner: w.provinces.map((p) => p.owner), com: w.provinces.map(() => 0), ind: w.provinces.map(() => 0), units: [], nextId: 1, winner: null,
+    nations: [0, 1, 2, 3].map((n) => ({ gold: o.gold ?? R.startGold, ind: R.startIndustry, alive: true, hero: { id: heroes[n], state: o.deploy ? 'field' as const : 'ready' as const } })) };
   for (let n = 0; n < 4; n++) {
     const cap = w.capitals[n]; (['heavy', 'cavalry', 'archer', 'infantry'] as UnitType[]).forEach((t) => spawn(s, n, t, cap));
     // 各國兵力相同：離敵境最近的六座州城各有守軍
@@ -30,6 +34,7 @@ export function newGame(map: string, player: number, seed: number): State {
     const bag: UnitType[][] = [['infantry', 'cavalry'], ['infantry', 'archer'], ['infantry', 'infantry'], ['cavalry'], ['infantry']];
     bag.forEach((b, k) => b.forEach((t) => spawn(s, n, t, front[k % front.length])));
   }
+  if (o.deploy) for (let n = 0; n < 4; n++) s.units.find((u) => u.n === n && u.type === 'heavy')!.hero = heroes[n];
   return s;
 }
 function spawn(s: State, n: number, type: UnitType, at: number, tired = false) { const u: Unit = { id: s.nextId++, n, type, at, dmg: 0, moved: tired, attacked: tired, hero: null }; s.units.push(u); return u; }
@@ -94,9 +99,9 @@ export function forecast(s: State, a: Unit, d: Unit, from = a.at): Forecast {
 function counterDmg(s: State, d: Unit, a: Unit, from: number, hp: number) { const at = a.at; a.at = from; const v = raw(s, d, a, d.at, hp, false) * R.counter; a.at = at; return v; }
 export function bestTarget(s: State, u: Unit, at: number, from = u.at) { let b: Unit | null = null, bs = -1e9; for (const t of legalTargets(s, u, at)) { const f = forecast(s, u, t, from), v = Math.min((f.min + f.max) / 2, stats(s, t).hp) - f.counterMax * .6 + (f.kills ? 40 : 0) + (t.hero ? 15 : 0); if (v > bs) { bs = v; b = t; } } return b; }
 
-function remove(s: State, u: Unit, ev: Event[]) { s.units = s.units.filter((x) => x !== u); if (u.hero) { s.nations[u.n].heroes[u.hero] = { state: 'fallen', until: s.turn + R.heroReturn }; ev.push({ type: 'heroFell', n: u.n, hero: u.hero }); } }
+function remove(s: State, u: Unit, ev: Event[], by: number) { s.units = s.units.filter((x) => x !== u); if (u.hero) { const h = s.nations[u.n].hero; if (h.id === u.hero) h.state = 'lost'; ev.push({ type: 'heroFell', n: u.n, hero: u.hero, at: u.at, by }); } }
 function checkEnd(s: State, lost: number, ev: Event[]) {
-  if (!s.owner.includes(lost) && s.nations[lost].alive) { s.nations[lost].alive = false; for (const u of s.units.filter((x) => x.n === lost)) remove(s, u, ev); ev.push({ type: 'eliminated', n: lost }); }
+  if (!s.owner.includes(lost) && s.nations[lost].alive) { s.nations[lost].alive = false; for (const u of s.units.filter((x) => x.n === lost)) remove(s, u, ev, s.current); ev.push({ type: 'eliminated', n: lost }); }
   if (s.winner !== null) return; const c = getWorld(s.map).capitals, o = s.owner[c[0]];
   if (c.every((p) => s.owner[p] === o) && s.owner.filter((x) => x === o).length >= s.owner.length * R.victoryShare) { s.winner = o; ev.push({ type: 'victory', n: o }); }
 }
@@ -113,17 +118,17 @@ export function apply(s: State, c: Command): Event[] {
     if (t.n === u.n || !inRange(w, u.type, u.at, t.at)) bad('目標不在射程內'); if (!legalTargets(s, u, t.at).includes(t)) bad('必須先擊破前排');
     const hp = stats(s, t).hp, dmg = Math.max(1, Math.round(raw(s, u, t, u.at, stats(s, u).hp, true) * (.9 + rand(s) * .2))), killed = dmg >= hp; let counter = 0, lost = false;
     const from = u.at, to = t.at;
-    if (killed) remove(s, t, ev); else {
+    if (killed) remove(s, t, ev, u.n); else {
       t.dmg = stats(s, t).max - (hp - dmg);
-      if (inRange(w, t.type, t.at, u.at)) { const a = stats(s, u); counter = Math.max(1, Math.round(counterDmg(s, t, u, u.at, hp - dmg) * (.9 + rand(s) * .2))); if (counter >= a.hp) { lost = true; remove(s, u, ev); } else u.dmg = a.max - (a.hp - counter); }
+      if (inRange(w, t.type, t.at, u.at)) { const a = stats(s, u); counter = Math.max(1, Math.round(counterDmg(s, t, u, u.at, hp - dmg) * (.9 + rand(s) * .2))); if (counter >= a.hp) { lost = true; remove(s, u, ev, t.n); } else u.dmg = a.max - (a.hp - counter); }
     }
     u.attacked = true; ev.unshift({ type: 'hit', from, to, unit: u.id, target: t.id, dmg, counter, killed, lost, n: u.n, tn: t.n });
   } else if (c.type === 'RECRUIT') {
     const b = U[c.unitType]; if (s.owner[c.at] !== s.current || !w.provinces[c.at].city) bad('只能在自己的州城或國都招募'); if (unitsAt(s, c.at).length >= R.stackLimit) bad('這個郡已有 5 支部隊'); if (me.gold < b.gold || me.ind < b.industry) bad('資源不足');
     me.gold -= b.gold; me.ind -= b.industry; spawn(s, s.current, c.unitType, c.at, true); ev.push({ type: 'recruited', at: c.at, n: s.current, unitType: c.unitType });
   } else if (c.type === 'HERO') {
-    const u = mine(c.unit), h = me.heroes[c.hero]; if (u.hero) bad('這支部隊已有英雄'); if (h.state === 'field' || (h.state === 'fallen' && s.turn < h.until)) bad('英雄目前無法出戰'); if (me.gold < HEROES[c.hero].gold) bad('金幣不足');
-    me.gold -= HEROES[c.hero].gold; u.hero = c.hero; h.state = 'field'; ev.push({ type: 'heroJoined', n: s.current, hero: c.hero, at: u.at });
+    const u = mine(c.unit), h = me.hero, cost = HEROES[h.id].gold; if (u.hero) bad('這支部隊已有英雄'); if (h.state !== 'ready') bad(h.state === 'lost' ? '英雄已戰敗離場' : '英雄已經出戰'); if (me.gold < cost) bad('金幣不足');
+    me.gold -= cost; u.hero = h.id; h.state = 'field'; ev.push({ type: 'heroJoined', n: s.current, hero: h.id, at: u.at });
   } else if (c.type === 'BUILD') {
     if (s.owner[c.at] !== s.current) bad('這不是你的郡'); const cost = buildCost(s, c.at, c.what) ?? bad('已升到最高級'); if (me.gold < cost) bad('金幣不足');
     me.gold -= cost; (c.what === 'commerce' ? s.com : s.ind)[c.at]++; ev.push({ type: 'built', at: c.at, what: c.what });
@@ -136,4 +141,6 @@ export function apply(s: State, c: Command): Event[] {
   }
   return ev;
 }
-export function parseSave(t: string): State { const s = JSON.parse(t) as State; if (s?.saveVersion !== 1 || !Array.isArray(s.units) || s.owner?.length !== getWorld(s.map).provinces.length) throw Error('存檔格式不符'); const P = s.owner.length, int = (v: unknown, hi: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < hi; if (!s.owner.every((o) => int(o, 4)) || !int(s.player, 4) || !int(s.current, 4) || s.nations?.length !== 4 || s.com?.length !== P || s.ind?.length !== P || !s.units.every((u) => int(u.at, P) && int(u.n, 4) && Object.hasOwn(U, u.type) && (u.hero === null || Object.hasOwn(H, u.hero)))) throw Error('存檔內容有誤'); return s; }
+/** 0.2.x 存檔每國有四位英雄；已出戰的保留在部隊上，其餘改為各國專屬英雄。 */
+function upgrade(s: any): State { if (s?.saveVersion === 1 && Array.isArray(s.nations)) { s.nations.forEach((x: any, n: number) => { const id = DEFAULT_HEROES[n]; x.hero = { id, state: x.heroes?.[id]?.state === 'field' ? 'field' : 'ready' }; delete x.heroes; }); s.saveVersion = 2; } return s; }
+export function parseSave(t: string): State { const s = upgrade(JSON.parse(t)); if (s?.saveVersion !== 2 || !Array.isArray(s.units) || s.owner?.length !== getWorld(s.map).provinces.length) throw Error('存檔格式不符'); const P = s.owner.length, int = (v: unknown, hi: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < hi; if (!s.owner.every((o) => int(o, 4)) || !int(s.player, 4) || !int(s.current, 4) || s.nations?.length !== 4 || !s.nations.every((x) => Object.hasOwn(H, x.hero?.id) && ['ready', 'field', 'lost'].includes(x.hero.state)) || s.com?.length !== P || s.ind?.length !== P || !s.units.every((u) => int(u.at, P) && int(u.n, 4) && Object.hasOwn(U, u.type) && (u.hero === null || Object.hasOwn(H, u.hero)))) throw Error('存檔內容有誤'); return s; }

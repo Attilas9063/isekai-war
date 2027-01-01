@@ -1,4 +1,4 @@
-import { apply, attackable, bestTarget, buildCost, forecast, HERO_IDS, HEROES, reachable, RULES, stats, unitsAt, UNITS, type Command, type Event, type State, type Unit, type UnitType } from '../core/game';
+import { apply, attackable, bestTarget, buildCost, forecast, HEROES, reachable, RULES, stats, unitsAt, UNITS, type Command, type Event, type State, type Unit, type UnitType } from '../core/game';
 import { getWorld } from '../core/world';
 /** 逐步產生一個 AI 陣營的完整回合，不含 END_TURN。 */
 export function* aiTurn(s: State): Generator<Event[]> {
@@ -38,8 +38,8 @@ export function* aiTurn(s: State): Generator<Event[]> {
   // 戰鬥清出空缺後，還沒動的部隊再判斷一次
   for (const id of order) { const u = s.units.find((x) => x.id === id); if (u && !u.moved && !u.attacked) yield* act(id); if (s.winner !== null) return; }
   const near = (i: number) => any[i], army = mine();
-  const save = s.turn % 20 >= 12 && HERO_IDS.some((h) => me.heroes[h].state === 'ready') && !w.provinces.some((p, i) => p.city && s.owner[i] === n && threat(i) > 40);
-  if (me.gold >= 1000) { const h = (['duchess', 'king', 'saint', 'pope'] as const).find((x) => me.heroes[x].state === 'ready' || (me.heroes[x].state === 'fallen' && s.turn >= me.heroes[x].until)); const u = army.filter((x) => !x.hero && near(x.at) < 5).sort((a, b) => stats(s, b).hp - stats(s, a).hp)[0]; if (h && u && me.gold >= HEROES[h].gold) yield go({ type: 'HERO', unit: u.id, hero: h }); }
+  const save = s.turn % 20 >= 12 && me.hero.state === 'ready' && !w.provinces.some((p, i) => p.city && s.owner[i] === n && threat(i) > 40);
+  if (me.hero.state === 'ready' && me.gold >= HEROES[me.hero.id].gold) { const u = army.filter((x) => !x.hero && near(x.at) < 5).sort((a, b) => stats(s, b).hp - stats(s, a).hp)[0]; if (u) yield go({ type: 'HERO', unit: u.id }); }
   // 內政：安全地區先升級便宜的商會
   let budget = me.gold * (s.turn < 25 ? .4 : .25);
   for (; ;) { let b = -1, bc = 1e9; s.owner.forEach((o, i) => { if (o === n && near(i) > 1) { const c = buildCost(s, i, 'commerce'); if (c !== null && c < bc) { bc = c; b = i; } } }); if (b < 0 || bc > budget) break; budget -= bc; yield go({ type: 'BUILD', at: b, what: 'commerce' }); }
