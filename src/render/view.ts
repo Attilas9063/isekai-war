@@ -8,12 +8,12 @@ import { inside, paintMap, segments, type Seg } from './paint-map';
 export const SERIF = '"IW Serif","Noto Serif TC","Noto Serif CJK TC","Songti TC",serif';
 const hex = (n: number) => parseInt(NATIONS[n].color.slice(1), 16);
 export class View {
-  app = new Application(); root = new Container(); speed = 1; onClick: (p: number) => void = () => { }; onHover: (p: number, x: number, y: number) => void = () => { }; onMove: () => void = () => { };
+  app = new Application(); root = new Container(); speed = 1; /** 右側面板占用寬度 */ inset = 60; onClick: (p: number) => void = () => { }; onHover: (p: number, x: number, y: number) => void = () => { }; onMove: () => void = () => { };
   private tex: Texture[][] = []; private htex: Record<HeroId, Texture>[] = []; private w!: World; private segs: Seg[] = []; private base?: Sprite; private pol = new Graphics(); private hi = new Graphics(); private fl = new Graphics(); private toks = new Container(); private labs = new Container(); private sts = new Container(); private fx = new Container(); private tk = new Map<number, { c: Container; key: string }>(); private ok = '';
   async init(host: HTMLElement) {
     await this.app.init({ resizeTo: host, background: '#113740', antialias: true, preference: 'webgl', resolution: Math.min(2, devicePixelRatio || 1), autoDensity: true }); host.append(this.app.canvas);
     this.root.addChild(this.pol, this.fl, this.hi, this.sts, this.labs, this.toks, this.fx); this.toks.sortableChildren = true; this.app.stage.addChild(this.root);
-    for (let n = 0; n < 4; n++) { this.tex[n] = []; for (const t of UNIT_TYPES) this.tex[n].push(Texture.from(await this.disc(n, unitSvg(t, 256)))); this.htex[n] = {} as Record<HeroId, Texture>; for (const h of HERO_IDS) this.htex[n][h] = Texture.from(this.medal(n, await loadImage(heroImg(h, 'bust')!))); }
+    for (let n = 0; n < 4; n++) { this.tex[n] = []; for (const t of UNIT_TYPES) this.tex[n].push(Texture.from(await this.disc(n, unitSvg(t, n, 256)))); this.htex[n] = {} as Record<HeroId, Texture>; for (const h of HERO_IDS) this.htex[n][h] = Texture.from(this.medal(n, await loadImage(heroImg(h, 'bust')!))); }
     const el = this.app.canvas; let d: { x: number; y: number; rx: number; ry: number; go: boolean } | null = null;
     el.addEventListener('pointerdown', (e) => { if (e.button !== 2) { d = { x: e.clientX, y: e.clientY, rx: this.root.x, ry: this.root.y, go: false }; el.setPointerCapture(e.pointerId); } });
     el.addEventListener('pointermove', (e) => { if (d) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) d.go = true; if (d.go) { this.root.position.set(d.rx + e.clientX - d.x, d.ry + e.clientY - d.y); this.clamp(); this.onHover(-1, 0, 0); return; } } this.onHover(this.pick(e), e.clientX, e.clientY); });
@@ -47,7 +47,7 @@ export class View {
   pan(x: number, y: number) { this.root.x += x; this.root.y += y; this.clamp(); }
   focusXY(x: number, y: number) { const s = this.app.screen; this.root.position.set(s.width / 2 - x * this.z, s.height / 2 - y * this.z); this.clamp(); }
   focus(p: number, z?: number) { if (z) this.root.scale.set(Math.max(this.z, z)); this.focusXY(...this.w.provinces[p].anchor); }
-  visible(p: number) { const a = this.w.provinces[p].anchor, x = a[0] * this.z + this.root.x, y = a[1] * this.z + this.root.y, s = this.app.screen; return x > 60 && y > 80 && x < s.width - 340 && y < s.height - 80; }
+  visible(p: number) { const a = this.w.provinces[p].anchor, x = a[0] * this.z + this.root.x, y = a[1] * this.z + this.root.y, s = this.app.screen; return x > 60 && y > 80 && x < s.width - this.inset && y < s.height - 90; }
   rect() { const s = this.app.screen; return [-this.root.x / this.z, -this.root.y / this.z, s.width / this.z, s.height / this.z]; }
   private clamp() { const s = this.app.screen, W = this.w.width * this.z, H = this.w.height * this.z, m = 260, c = (v: number, a: number, b: number) => W < 0 ? v : Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b)); this.root.x = W + m < s.width ? (s.width - W) / 2 : c(this.root.x, s.width - W - m, m / 3); this.root.y = H + 120 < s.height ? (s.height - H) / 2 : c(this.root.y, s.height - H - 90, 80); this.labs.visible = this.z > .72; this.sts.visible = !this.labs.visible; const k = Math.min(1.45, Math.max(1, .78 / this.z)); for (const v of this.tk.values()) v.c.scale.set(k); this.onMove(); }
   private pick(e: PointerEvent) { const r = this.app.canvas.getBoundingClientRect(), x = (e.clientX - r.left - this.root.x) / this.z, y = (e.clientY - r.top - this.root.y) / this.z; return this.w ? this.w.provinces.findIndex((p) => inside(p.polygon, x, y)) : -1; }

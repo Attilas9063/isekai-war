@@ -1,3 +1,4 @@
+import NATIONS from '../data/nations.json';
 import type { HeroId, UnitType } from '../core/game';
 /** 全部為本專案原創向量圖。64×64，淺色主體、深色陰影。 */
 const L = '#f3ead6', M = '#c9bd9f', D = '#3a3128';
@@ -9,7 +10,8 @@ const G: Record<UnitType, string> = {
   heavy: `<path d="M14 24C14 11 22 5 32 5s18 6 18 19v22c-4 7-11 11-18 13-7-2-14-6-18-13z" fill="${L}"/><path d="M32 5c10 0 18 6 18 19v22c-4 7-11 11-18 13z" fill="${M}"/><path d="M32 7v50M14 28h36" stroke="#8f8164" stroke-width="5"/><path d="M17 28.500h12M35 28.500h12" stroke="${D}" stroke-width="3.6"/><path d="M21 39v9M26 41v10M38 41v10M43 39v9" stroke="${D}" stroke-width="2"/>`,
   heavycav: horse(true)
 };
-export const unitSvg = (t: UnitType, size = 64) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">${G[t]}</svg>`;
+/** 兵種圖案；n 為國家編號，會把淺色主體染成該國色調 */
+export const unitSvg = (t: UnitType, n: number, size = 64) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">${G[t].replaceAll(L, NATIONS[n].light).replaceAll(M, NATIONS[n].text)}</svg>`;
 const S: string[] = [ // 帝國：羽翼與直劍；教廷：日輪十字；城邦：三塔臨水；聖域：光環與八芒星
   `<path d="M28 24C20 12 11 9 3 10c1 6 4 9 8 11-3 0-5 0-7-1 2 6 6 9 11 10-2 1-4 1-6 1 4 6 11 9 19 7zM36 24C44 12 53 9 61 10c-1 6-4 9-8 11 3 0 5 0 7-1-2 6-6 9-11 10 2 1 4 1 6 1-4 6-11 9-19 7z" fill="${M}"/><path d="M32 61l-4-8V21h8v32z" fill="${L}"/><path d="M32 61l4-8V21h-4z" fill="${M}"/><path d="M22 18h20v4H22z" fill="${L}"/><path d="M30 7h4v11h-4z" fill="${L}"/><circle cx="32" cy="6" r="3.500" fill="#b5342f"/>`,
   `<g stroke="${M}" stroke-width="3.500" stroke-linecap="round"><path d="M32 3v6M32 55v6M3 32h6M55 32h6M11.500 11.500l4 4M48.500 48.500l4 4M52.500 11.500l-4 4M15.500 48.500l-4 4"/></g><circle cx="32" cy="32" r="18.500" fill="none" stroke="${L}" stroke-width="3.500"/><path d="M29 18h6v10h10v6H35v12h-6V34H19v-6h10z" fill="${L}"/>`,

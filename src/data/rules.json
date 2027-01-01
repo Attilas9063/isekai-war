@@ -6,5 +6,5 @@
  "terrainDef":{"plain":0,"forest":0.2,"hill":0.25,"mountain":0.4},
  "cityDef":{"city":0.2,"capital":0.4},
  "riverAttack":0.85,"counter":0.6,"flankStep":0.1,"flankMax":0.3,
- "rest":{"land":3,"city":6},"victoryShare":0.6
+ "rest":{"land":3,"city":6},"heroReturn":5,"victoryShare":0.6
 }
