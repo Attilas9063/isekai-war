@@ -1,0 +1,10 @@
+{
+ "world_ring": { "seed": 6, "aid": [2, 2, 3, 0, 1, 1] },
+ "world_isles": { "seed": 2, "aid": [0, 2, 2, 0, 1, 1] },
+ "world_twin": { "seed": 4, "aid": [4, 4, 0, 2, 2, 4] },
+ "world_cross": { "seed": 3, "aid": [4, 0, 2, 6] },
+ "world_three": { "seed": 1, "aid": [2, 2, 0] },
+ "world_duel": { "seed": 2, "aid": [0, 1] },
+ "world_corridor": { "seed": 4, "aid": [0, 1, 5, 4, 4] },
+ "world_center": { "seed": 4, "aid": [1, 5, 0, 0, 0] }
+}

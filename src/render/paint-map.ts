@@ -23,7 +23,7 @@ export function paintMap(w: World, scale: number, segs: Seg[]) {
   g.strokeStyle = '#e7dcae'; g.lineWidth = 9; g.stroke(coast);
   // 陸地底色：縮小後放大，讓地形自然過渡
   const k = 1 / 22, sm = document.createElement('canvas'); sm.width = Math.ceil(W * k); sm.height = Math.ceil(H * k); const q = sm.getContext('2d')!; q.scale(k, k);
-  const biome = (x: number, y: number) => { const v = y / H, u = x / W; let c = mix([134, 154, 88], [190, 172, 104], Math.max(0, (v - .5) * 1.9)); c = mix(c, [206, 212, 204], Math.max(0, (.36 - v) * 2.7)); return mix(c, [172, 130, 88], Math.max(0, (.34 - u) * 1.9)); };
+  const biome = (x: number, y: number) => { const v = y / H, u = x / W; let c = mix([134, 154, 88], [190, 172, 104], Math.max(0, (v - .5) * 1.9)); c = mix(c, [206, 212, 204], Math.max(0, (.36 - v) * 2.7)); c = mix(c, [172, 130, 88], Math.max(0, (.34 - u) * 1.9)); return w.tint ? mix(c, w.tint.slice(0, 3), w.tint[3]) : c; };
   const tt = { plain: [0, 0, 0, 0], forest: [66, 98, 58, .5], hill: [150, 128, 82, .45], mountain: [128, 118, 106, .6] };
   q.fillStyle = css(biome(W / 2, H / 2)); q.fillRect(0, 0, W, H); w.provinces.forEach((p, i) => { const t = tt[p.terrain], c = mix(biome(...p.anchor), t.slice(0, 3), t[3]); q.fillStyle = q.strokeStyle = css(c); q.lineWidth = 50; q.fill(paths[i]); q.stroke(paths[i]); });
   w.provinces.forEach((p, i) => { const t = tt[p.terrain]; q.fillStyle = css(mix(biome(...p.anchor), t.slice(0, 3), t[3])); q.fill(paths[i]); });

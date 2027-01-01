@@ -6,10 +6,10 @@ const N = 400, B = 46, W = 4600, H = 2860, LAND = N + B, NAT = 8;
 const rngOf = (a) => () => { a |= 0; a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h; };
 const noise2 = (seed) => { const g = (x, y) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ seed; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; }, sm = (t) => t * t * (3 - 2 * t), n = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = sm(x - i), v = sm(y - j); return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v; }; return (x, y, o = 4) => { let s = 0, a = .5, t = 0; for (let k = 0; k < o; k++) { s += a * n(x, y); t += a; x *= 2.03; y *= 2.03; a *= .5; } return s / t; }; };
-// 帝國東、教廷西、城邦南、聖域北、汗國東北、林庭西南、島盟東南、山堡西北
+// 帝國東、教廷西、城邦南、聖域北、汗國東北、林庭西南、島盟東南、罪域西北
 const SEAT = [[.86, .5], [.14, .5], [.47, .84], [.5, .15], [.79, .17], [.2, .83], [.78, .83], [.2, .17]];
 const PRE = ['曦青蒼翠竹露霞旭蘭碧汀鶴桐瀾榆萱芷湘清辰', '暮赤鐵棘銅岩褐鷹戈焰燼斷磐丹礫狼峻鋒荊石', '金炎椰榕沙琥麥陽橙螺珀蕉鹽駝晴葵珊茜蜜棠', '霜雪寒玄冰朔銀鴉松凜白幽星岑樺熊嵐夜冽靄', '朱烈馳蹄鬃弓塵胡駿野牧鐙韁雁莽飆荻蓬驍驛', '楓橡藤苔蕨椿柏杉蘚菇鹿羽葉茂蔓楠梓檀槐櫟', '潮帆珠貝鯨舟鷗礁汐錨浪蚌纜濤渚沫鱗鰭舵漁', '鋼砧爐錘堅巨崇盾鎧岩鐮礦峭壘崗壁硎砥碁塹'];
-const SUF = { plain: '原野川陵田橋里屯', forest: '林森蔭柯', hill: '丘坡岡坪', mountain: '嶺峰岳關', coast: '浦灣津港汀埠' }, CAP = ['曦都', '暮都', '炎都', '霜都', '烈都', '楓都', '潮都', '砧都'];
+const SUF = { plain: '原野川陵田橋里屯', forest: '林森蔭柯', hill: '丘坡岡坪', mountain: '嶺峰岳關', coast: '浦灣津港汀埠' }, CAP = ['曦都', '暮都', '炎都', '霜都', '烈都', '楓都', '潮都', '鏽都'];
 function attempt(seed) {
   const r = rngOf(seed), nz = noise2(seed), nz2 = noise2(seed + 77), nz3 = noise2(seed + 5), pad = 60, M = Math.round(LAND / .52);
   let pts = Array.from({ length: M }, () => [pad + r() * (W - 2 * pad), pad + r() * (H - 2 * pad)]), vor;
@@ -74,7 +74,7 @@ function attempt(seed) {
   // 各國基本收入拉到相近
   const inc = (n) => provinces.reduce((a, p) => a + (p.owner == n ? p.gold : 0), 0), target = Math.round(Array.from({ length: NAT }, (_, n) => inc(n)).reduce((a, b) => a + b) / NAT);
   for (let n = 0; n < NAT; n++) for (let g = 0; g < 400 && inc(n) != target; g++) { const c = provinces.filter((p) => p.owner == n && !p.city), p = c[Math.floor(r() * c.length)], d = Math.sign(target - inc(n)); if (p.gold + d >= 2 && p.gold + d <= 5) p.gold += d; }
-  return { out: { id: 'world_400', name: '八方大陸', width: W, height: H, nations: NAT, states: snames.map((nm, i) => ({ id: 'state_' + String(i + 1).padStart(2, '0'), name: nm })), rivers, aid: [4, 1, 0, 3, 1, 1, 5, 1], barriers: [...wall].map((i) => rd(polys[i])), provinces }, info: { seed, cnt, capD, straits: straits.length, pairs: [...pairs.keys()].map((k) => k + ':' + gates(k, wall)[0]).join(' '), states: snat.length, target } };
+  return { out: { id: 'world_400', name: '八方大陸', width: W, height: H, nations: NAT, states: snames.map((nm, i) => ({ id: 'state_' + String(i + 1).padStart(2, '0'), name: nm })), rivers, aid: [3, 3, 0, 4, 1, 4, 4, 2], barriers: [...wall].map((i) => rd(polys[i])), provinces }, info: { seed, cnt, capD, straits: straits.length, pairs: [...pairs.keys()].map((k) => k + ':' + gates(k, wall)[0]).join(' '), states: snat.length, target } };
 }
 const from = Number(process.argv[2] ?? 1); let res = null, t0 = Date.now(); for (let s = from; s < from + 400 && !res; s++) res = attempt(s); if (!res) throw Error('找不到合格地圖');
 writeFileSync(new URL('../src/data/world_400.json', import.meta.url), JSON.stringify(res.out)); console.log(res.info, 'KB', JSON.stringify(res.out).length / 1024 | 0, Date.now() - t0, 'ms');
