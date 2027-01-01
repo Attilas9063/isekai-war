@@ -1,0 +1,6 @@
+{
+ "king":{"name":"英雄王","gold":1000,"atk":20,"def":20,"hp":150,"skill":"強壯","aura":{"hp":3},"text":"同郡與鄰郡我軍生命 +3"},
+ "saint":{"name":"聖女王","gold":1000,"atk":15,"def":15,"hp":80,"skill":"奉獻","aura":{"def":3},"text":"同郡與鄰郡我軍防禦 +3"},
+ "pope":{"name":"教皇","gold":1000,"atk":18,"def":12,"hp":100,"skill":"痊癒","aura":{"regen":1},"text":"同郡與鄰郡我軍每回合生命 +1"},
+ "duchess":{"name":"女大公","gold":1000,"atk":30,"def":10,"hp":50,"skill":"狂戰","aura":{"atk":3},"text":"同郡與鄰郡我軍攻擊 +3"}
+}

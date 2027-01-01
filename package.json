@@ -1,0 +1,28 @@
+{
+  "name": "isekai-war",
+  "version": "0.2.1",
+  "description": "異世界戰爭：原創單機回合制大戰略網頁遊戲",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "build:single": "tsc && vite build --mode single",
+    "map": "node tools/generate-map.mjs",
+    "preview": "vite preview"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "d3-delaunay": "^6.0.6",
+    "pixi.js": "^8.24.0"
+  },
+  "devDependencies": {
+    "@fontsource/noto-serif-tc": "^6.0.2",
+    "@types/d3-delaunay": "^6.0.4",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "private": true
+}

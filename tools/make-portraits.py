@@ -1,0 +1,33 @@
+"""把白底英雄原圖去背，裁成半身立繪與臉部小圖。用法：python3 tools/make-portraits.py（需 Pillow、numpy、scipy）
+原圖放在 art-source/heroes/{king,saint,pope,duchess}.jpg；換圖後依新構圖調整下方裁切位置。"""
+import numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+# 名稱: 半身(x,y,寬)、臉部(x,y,寬)、背景中心色、背景邊緣色；高一律為寬的 4/3
+C = {'duchess': ((196, 82, 430), (326, 96, 164), '#6d8a8c', '#1d3438'), 'king': ((200, 24, 455), (343, 44, 164), '#a5735a', '#3a1d1a'),
+     'pope': ((180, 16, 500), (350, 106, 164), '#8f7ba3', '#2c2140'), 'saint': ((76, 20, 540), (352, 128, 162), '#6c9ab4', '#1b3a50')}
+KEEP = {'duchess': [(385, 225, 570, 620)]}                                  # 盔甲反光，不可當成白底
+DROP = {'pope': [(372, 240, 402, 290), (466, 240, 494, 290)]}              # 頸側與飾帶間的白底
+rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
+for k, (half, face, c0, c1) in C.items():
+    im = np.asarray(Image.open(f'art-source/heroes/{k}.jpg').convert('RGB')).astype(float)
+    lab, _ = nd.label(im.min(2) >= 246)
+    edge = np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]])
+    bg = np.isin(lab, edge[edge > 0])
+    # 髮絲、光環、權杖之間被包住的白底：幾乎純白且平坦的區塊
+    l1, m = nd.label(im.min(2) >= 249); idx = np.arange(1, m + 1); z = np.bincount(l1.ravel())[1:]
+    pure = nd.mean(im.min(2), l1, idx) if m else []
+    hole = np.isin(l1, idx[(z >= 14) & (np.asarray(pure) >= 251.5)])
+    for x0, y0, x1, y1 in KEEP.get(k, []): hole[y0:y1, x0:x1] = False
+    for x0, y0, x1, y1 in DROP.get(k, []): hole[y0:y1, x0:x1] |= im.min(2)[y0:y1, x0:x1] >= 243
+    bg |= hole
+    fg = ~bg
+    l2, n = nd.label(fg); s2 = np.bincount(l2.ravel()); s2[0] = 0; fg = s2[l2] >= 400   # 去除壓縮雜點
+    near = nd.distance_transform_edt(fg)
+    a = np.where(near > 3, 1., np.clip((252 - im.min(2)) / 60, 0, 1) * fg)              # 邊緣依亮度轉為半透明
+    a = np.maximum(a, np.clip((near - 1) / 2, 0, 1) * fg)
+    col = np.where(a[..., None] > .02, (im - 255 * (1 - a[..., None])) / np.maximum(a[..., None], .02), im).clip(0, 255)
+    for tag, (x, y, w), out in (('', half, (600, 800)), ('-face', face, (240, 320))):
+        h = round(w * 4 / 3); yy, xx = np.mgrid[0:h, 0:w]; t = np.clip(np.hypot((xx - w / 2) / w, (yy - h * .36) / h) / .72, 0, 1)[..., None]
+        b = rgb(c0) * (1 - t) + rgb(c1) * t; A = a[y:y + h, x:x + w, None]; o = col[y:y + h, x:x + w] * A + b * (1 - A)
+        Image.fromarray(o.astype('uint8')).resize(out, Image.LANCZOS).save(f'src/assets/heroes/{k}{tag}.webp', quality=88, method=6)

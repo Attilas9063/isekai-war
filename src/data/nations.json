@@ -1,0 +1,4 @@
+[{"id":"fac_east","name":"東國","capital":"曦都","color":"#2f8a78","motto":"晨曦照海，萬帆東來"},
+ {"id":"fac_west","name":"西國","capital":"暮都","color":"#b23c34","motto":"赤岩為骨，鐵火為盟"},
+ {"id":"fac_south","name":"南國","capital":"炎都","color":"#d09422","motto":"金沙所至，皆為王土"},
+ {"id":"fac_north","name":"北國","capital":"霜都","color":"#4c69b3","motto":"雪落無聲，劍出有名"}]

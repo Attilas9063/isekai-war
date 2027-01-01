@@ -1,0 +1,139 @@
+import U from '../data/units.json';
+import H from '../data/heroes.json';
+import R from '../data/rules.json';
+import { getWorld, type World } from './world';
+export type UnitType = keyof typeof U; export type HeroId = keyof typeof H;
+export const UNITS = U, HEROES = H as Record<HeroId, { name: string; gold: number; atk: number; def: number; hp: number; skill: string; aura: { hp?: number; def?: number; atk?: number; regen?: number }; text: string}>, RULES = R;
+export const UNIT_TYPES = Object.keys(U) as UnitType[], HERO_IDS = Object.keys(H) as HeroId[];
+export interface Unit { id: number; n: number; type: UnitType; at: number; dmg: number; moved: boolean; attacked: boolean; hero: HeroId | null }
+export interface Nation { gold: number; ind: number; alive: boolean; heroes: Record<HeroId, { state: 'ready' | 'field' | 'fallen'; until: number }> }
+export interface State { saveVersion: 1; map: string; rng: number; turn: number; player: number; current: number; owner: number[]; com: number[]; ind: number[]; units: Unit[]; nextId: number; nations: Nation[]; winner: number | null }
+export type Command =
+  | { type: 'MOVE'; unit: number; to: number } | { type: 'ATTACK'; unit: number; target: number }
+  | { type: 'RECRUIT'; at: number; unitType: UnitType } | { type: 'HERO'; unit: number; hero: HeroId }
+  | { type: 'BUILD'; at: number; what: 'commerce' | 'industry' } | { type: 'END_TURN' };
+export type Event =
+  | { type: 'moved'; unit: number; n: number; path: number[] } | { type: 'captured'; at: number; n: number; from: number }
+  | { type: 'hit'; from: number; to: number; unit: number; target: number; dmg: number; counter: number; killed: boolean; lost: boolean; n: number; tn: number }
+  | { type: 'heroFell'; n: number; hero: HeroId } | { type: 'heroJoined'; n: number; hero: HeroId; at: number }
+  | { type: 'recruited'; at: number; n: number; unitType: UnitType } | { type: 'built'; at: number; what: string }
+  | { type: 'eliminated'; n: number } | { type: 'turn'; n: number; turn: number; gold: number; ind: number } | { type: 'victory'; n: number };
+
+export function newGame(map: string, player: number, seed: number): State {
+  const w = getWorld(map);
+  const s: State = { saveVersion: 1, map, rng: seed | 0, turn: 1, player, current: player, owner: w.provinces.map((p) => p.owner), com: w.provinces.map(() => 0), ind: w.provinces.map(() => 0), units: [], nextId: 1, winner: null,
+    nations: [0, 1, 2, 3].map(() => ({ gold: R.startGold, ind: R.startIndustry, alive: true, heroes: Object.fromEntries(HERO_IDS.map((h) => [h, { state: 'ready', until: 0 }])) as Nation['heroes'] })) };
+  for (let n = 0; n < 4; n++) {
+    const cap = w.capitals[n]; (['heavy', 'cavalry', 'archer', 'infantry'] as UnitType[]).forEach((t) => spawn(s, n, t, cap));
+    // 各國兵力相同：離敵境最近的六座州城各有守軍
+    const front = w.provinces.flatMap((p, i) => p.city === 'city' && p.owner === n ? [i] : []).map((i) => [frontDist(s, w, i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[1]);
+    const bag: UnitType[][] = [['infantry', 'cavalry'], ['infantry', 'archer'], ['infantry', 'infantry'], ['cavalry'], ['infantry']];
+    bag.forEach((b, k) => b.forEach((t) => spawn(s, n, t, front[k % front.length])));
+  }
+  return s;
+}
+function spawn(s: State, n: number, type: UnitType, at: number, tired = false) { const u: Unit = { id: s.nextId++, n, type, at, dmg: 0, moved: tired, attacked: tired, hero: null }; s.units.push(u); return u; }
+export function frontDist(s: State, w: World, from: number) { const me = s.owner[from], seen = new Map([[from, 0]]), q = [from]; for (const c of q) { if (s.owner[c] !== me) return seen.get(c)!; for (const x of w.adj[c]) if (!seen.has(x)) { seen.set(x, seen.get(c)! + 1); q.push(x); } } return 99; }
+function rand(s: State) { s.rng = s.rng + 0x6d2b79f5 | 0; let t = Math.imul(s.rng ^ s.rng >>> 15, 1 | s.rng); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+
+export const unitById = (s: State, id: number) => s.units.find((u) => u.id === id);
+export const unitsAt = (s: State, p: number) => s.units.filter((u) => u.at === p);
+export interface Stats { atk: number; def: number; max: number; hp: number; regen: number; auras: HeroId[] }
+export function stats(s: State, u: Unit): Stats {
+  const b = U[u.type], h = u.hero ? HEROES[u.hero] : null, near = getWorld(s.map).adj[u.at];
+  let atk = b.atk + (h?.atk ?? 0), def = b.def + (h?.def ?? 0), max = b.hp + (h?.hp ?? 0), regen = 0; const auras: HeroId[] = [];
+  for (const o of s.units) if (o.hero && o.n === u.n && o.id !== u.id && (o.at === u.at || near.includes(o.at))) { const a = HEROES[o.hero].aura; atk += a.atk ?? 0; def += a.def ?? 0; max += a.hp ?? 0; regen += a.regen ?? 0; auras.push(o.hero); }
+  return { atk, def, max, hp: Math.max(1, max - u.dmg), regen, auras };
+}
+export function income(s: State, n: number) {
+  const w = getWorld(s.map); let gold = 0, ind = 0;
+  w.provinces.forEach((p, i) => { if (s.owner[i] === n) { gold += p.gold + s.com[i] * R.commerce.gain; ind += p.industry + s.ind[i] * R.industry.gain; } });
+  for (const m of w.members) if (m.every((i) => s.owner[i] === n)) gold += R.stateBonusGold;
+  return { gold, ind };
+}
+export const buildCost = (s: State, at: number, what: 'commerce' | 'industry') => { const r = R[what], l = (what === 'commerce' ? s.com : s.ind)[at]; return l >= r.max ? null : r.baseCost + r.stepCost * l; };
+
+/** 可停留的郡 → 路徑（不含起點） */
+export function reachable(s: State, u: Unit): Map<number, number[]> {
+  const out = new Map<number, number[]>(); if (u.moved || u.attacked) return out;
+  const w = getWorld(s.map), mov = U[u.type].move, count = new Map<number, number>(), foe = new Set<number>();
+  for (const o of s.units) { count.set(o.at, (count.get(o.at) ?? 0) + 1); if (o.n !== u.n) foe.add(o.at); }
+  const best = new Map<number, number>([[u.at, 0]]), paths = new Map<number, number[]>([[u.at, []]]); let open = [u.at];
+  while (open.length) {
+    open.sort((a, b) => best.get(a)! - best.get(b)!); const c = open.shift()!;
+    if (c !== u.at && s.owner[c] !== u.n) continue; // 進入敵境即停下
+    for (const q of w.adj[c]) {
+      if (foe.has(q)) continue; let cost = best.get(c)! + R.moveCost[w.provinces[q].terrain];
+      if (c === u.at) cost = Math.min(cost, mov); // 至少能走一步
+      if (cost > mov || cost >= (best.get(q) ?? 99)) continue;
+      best.set(q, cost); paths.set(q, [...paths.get(c)!, q]); open = open.filter((x) => x !== q); open.push(q);
+    }
+  }
+  for (const [p, path] of paths) if (p !== u.at && (count.get(p) ?? 0) < R.stackLimit) out.set(p, path);
+  return out;
+}
+export const dist = (w: World, a: number, b: number) => w.near[0][a].includes(b) ? 1 : w.near[1][a].includes(b) ? 2 : 9;
+export const inRange = (w: World, t: UnitType, a: number, b: number) => { const d = dist(w, a, b), r = U[t].range; return d >= r[0] && d <= r[1]; };
+/** 從某郡能打到的敵軍所在郡 */
+export function attackable(s: State, u: Unit, from = u.at) { const w = getWorld(s.map), [lo, hi] = U[u.type].range, r: number[] = []; for (let d = lo; d <= hi; d++) r.push(...w.near[d - 1][from]); const foe = new Set(s.units.filter((o) => o.n !== u.n).map((o) => o.at)); return r.filter((p) => foe.has(p)); }
+/** 弓兵以外的攻擊者須先擊破非弓兵的前排 */
+export function legalTargets(s: State, u: Unit, at: number) { const l = s.units.filter((o) => o.at === at && o.n !== u.n); if (u.type === 'archer') return l; const f = l.filter((o) => o.type !== 'archer'); return f.length ? f : l; }
+function raw(s: State, a: Unit, d: Unit, from: number, hpA: number, flank: boolean) {
+  const w = getWorld(s.map), A = stats(s, a), D = stats(s, d), p = w.provinces[d.at];
+  const def = D.def * (1 + R.terrainDef[p.terrain] + (p.city ? R.cityDef[p.city] : 0));
+  let m = .5 + .5 * hpA / A.max; if (w.river[from].has(d.at)) m *= R.riverAttack;
+  if (flank) { const k = w.adj[d.at].filter((q) => q !== from && s.units.some((o) => o.at === q && o.n === a.n && o.id !== a.id)).length; m *= 1 + Math.min(R.flankMax, k * R.flankStep); }
+  return 2 * A.atk * A.atk / (A.atk + def) * m;
+}
+export interface Forecast { min: number; max: number; counterMin: number; counterMax: number; kills: boolean }
+export function forecast(s: State, a: Unit, d: Unit, from = a.at): Forecast {
+  const w = getWorld(s.map), x = raw(s, a, d, from, stats(s, a).hp, true), hp = stats(s, d).hp, min = Math.max(1, Math.round(x * .9)), max = Math.max(1, Math.round(x * 1.1));
+  const can = inRange(w, d.type, d.at, from); const back = (taken: number) => can && hp > taken ? counterDmg(s, d, a, from, hp - taken) : 0;
+  return { min, max, counterMin: Math.round(back(max) * .9), counterMax: Math.round(back(min) * 1.1), kills: min >= hp };
+}
+function counterDmg(s: State, d: Unit, a: Unit, from: number, hp: number) { const at = a.at; a.at = from; const v = raw(s, d, a, d.at, hp, false) * R.counter; a.at = at; return v; }
+export function bestTarget(s: State, u: Unit, at: number, from = u.at) { let b: Unit | null = null, bs = -1e9; for (const t of legalTargets(s, u, at)) { const f = forecast(s, u, t, from), v = Math.min((f.min + f.max) / 2, stats(s, t).hp) - f.counterMax * .6 + (f.kills ? 40 : 0) + (t.hero ? 15 : 0); if (v > bs) { bs = v; b = t; } } return b; }
+
+function remove(s: State, u: Unit, ev: Event[]) { s.units = s.units.filter((x) => x !== u); if (u.hero) { s.nations[u.n].heroes[u.hero] = { state: 'fallen', until: s.turn + R.heroReturn }; ev.push({ type: 'heroFell', n: u.n, hero: u.hero }); } }
+function checkEnd(s: State, lost: number, ev: Event[]) {
+  if (!s.owner.includes(lost) && s.nations[lost].alive) { s.nations[lost].alive = false; for (const u of s.units.filter((x) => x.n === lost)) remove(s, u, ev); ev.push({ type: 'eliminated', n: lost }); }
+  if (s.winner !== null) return; const c = getWorld(s.map).capitals, o = s.owner[c[0]];
+  if (c.every((p) => s.owner[p] === o) && s.owner.filter((x) => x === o).length >= s.owner.length * R.victoryShare) { s.winner = o; ev.push({ type: 'victory', n: o }); }
+}
+/** 驗證並套用指令；不合法時丟出錯誤，且狀態不變。 */
+export function apply(s: State, c: Command): Event[] {
+  const ev: Event[] = [], me = s.nations[s.current], w = getWorld(s.map), bad = (m: string): never => { throw Error(m); };
+  const mine = (id: number) => { const u = unitById(s, id); return u && u.n === s.current ? u : bad('這不是你的部隊'); };
+  if (c.type === 'MOVE') {
+    const u = mine(c.unit), path = reachable(s, u).get(c.to) ?? bad('無法移動到那裡'); const old = u.at;
+    u.at = c.to; u.moved = true; ev.push({ type: 'moved', unit: u.id, n: u.n, path: [old, ...path] });
+    const from = s.owner[c.to]; if (from !== u.n) { s.owner[c.to] = u.n; ev.push({ type: 'captured', at: c.to, n: u.n, from }); checkEnd(s, from, ev); }
+  } else if (c.type === 'ATTACK') {
+    const u = mine(c.unit), t = unitById(s, c.target) ?? bad('目標不存在'); if (u.attacked) bad('本回合已攻擊過');
+    if (t.n === u.n || !inRange(w, u.type, u.at, t.at)) bad('目標不在射程內'); if (!legalTargets(s, u, t.at).includes(t)) bad('必須先擊破前排');
+    const hp = stats(s, t).hp, dmg = Math.max(1, Math.round(raw(s, u, t, u.at, stats(s, u).hp, true) * (.9 + rand(s) * .2))), killed = dmg >= hp; let counter = 0, lost = false;
+    const from = u.at, to = t.at;
+    if (killed) remove(s, t, ev); else {
+      t.dmg = stats(s, t).max - (hp - dmg);
+      if (inRange(w, t.type, t.at, u.at)) { const a = stats(s, u); counter = Math.max(1, Math.round(counterDmg(s, t, u, u.at, hp - dmg) * (.9 + rand(s) * .2))); if (counter >= a.hp) { lost = true; remove(s, u, ev); } else u.dmg = a.max - (a.hp - counter); }
+    }
+    u.attacked = true; ev.unshift({ type: 'hit', from, to, unit: u.id, target: t.id, dmg, counter, killed, lost, n: u.n, tn: t.n });
+  } else if (c.type === 'RECRUIT') {
+    const b = U[c.unitType]; if (s.owner[c.at] !== s.current || !w.provinces[c.at].city) bad('只能在自己的州城或國都招募'); if (unitsAt(s, c.at).length >= R.stackLimit) bad('這個郡已有 5 支部隊'); if (me.gold < b.gold || me.ind < b.industry) bad('資源不足');
+    me.gold -= b.gold; me.ind -= b.industry; spawn(s, s.current, c.unitType, c.at, true); ev.push({ type: 'recruited', at: c.at, n: s.current, unitType: c.unitType });
+  } else if (c.type === 'HERO') {
+    const u = mine(c.unit), h = me.heroes[c.hero]; if (u.hero) bad('這支部隊已有英雄'); if (h.state === 'field' || (h.state === 'fallen' && s.turn < h.until)) bad('英雄目前無法出戰'); if (me.gold < HEROES[c.hero].gold) bad('金幣不足');
+    me.gold -= HEROES[c.hero].gold; u.hero = c.hero; h.state = 'field'; ev.push({ type: 'heroJoined', n: s.current, hero: c.hero, at: u.at });
+  } else if (c.type === 'BUILD') {
+    if (s.owner[c.at] !== s.current) bad('這不是你的郡'); const cost = buildCost(s, c.at, c.what) ?? bad('已升到最高級'); if (me.gold < cost) bad('金幣不足');
+    me.gold -= cost; (c.what === 'commerce' ? s.com : s.ind)[c.at]++; ev.push({ type: 'built', at: c.at, what: c.what });
+  } else {
+    if (s.winner !== null) return ev; let n = s.current;
+    do { n = (n + 1) % 4; if (n === s.player) s.turn++; } while (!s.nations[n].alive); s.current = n;
+    const inc = income(s, n); s.nations[n].gold += inc.gold; s.nations[n].ind += inc.ind;
+    for (const u of s.units) if (u.n === n) { const rest = !u.moved && !u.attacked && s.owner[u.at] === n ? (w.provinces[u.at].city ? R.rest.city : R.rest.land) : 0; u.dmg = Math.max(0, u.dmg - rest - stats(s, u).regen); u.moved = u.attacked = false; }
+    ev.push({ type: 'turn', n, turn: s.turn, ...inc });
+  }
+  return ev;
+}
+export function parseSave(t: string): State { const s = JSON.parse(t) as State; if (s?.saveVersion !== 1 || !Array.isArray(s.units) || s.owner?.length !== getWorld(s.map).provinces.length) throw Error('存檔格式不符'); const P = s.owner.length, int = (v: unknown, hi: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < hi; if (!s.owner.every((o) => int(o, 4)) || !int(s.player, 4) || !int(s.current, 4) || s.nations?.length !== 4 || s.com?.length !== P || s.ind?.length !== P || !s.units.every((u) => int(u.at, P) && int(u.n, 4) && Object.hasOwn(U, u.type) && (u.hero === null || Object.hasOwn(H, u.hero)))) throw Error('存檔內容有誤'); return s; }

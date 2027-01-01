@@ -1,0 +1,10 @@
+{
+ "stackLimit":5,"startGold":500,"startIndustry":100,"stateBonusGold":5,
+ "commerce":{"max":5,"gain":2,"baseCost":30,"stepCost":10},
+ "industry":{"max":3,"gain":1,"baseCost":60,"stepCost":40},
+ "moveCost":{"plain":1,"forest":1,"hill":1,"mountain":2},
+ "terrainDef":{"plain":0,"forest":0.2,"hill":0.25,"mountain":0.4},
+ "cityDef":{"city":0.2,"capital":0.4},
+ "riverAttack":0.85,"counter":0.6,"flankStep":0.1,"flankMax":0.3,
+ "rest":{"land":3,"city":6},"heroReturn":10,"victoryShare":0.6
+}

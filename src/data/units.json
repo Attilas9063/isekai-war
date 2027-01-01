@@ -1,0 +1,7 @@
+{
+ "infantry":{"name":"步兵","role":"便宜的消耗品","gold":120,"industry":0,"atk":12,"def":10,"hp":50,"move":2,"range":[1,1]},
+ "cavalry":{"name":"騎兵","role":"長途奔襲","gold":180,"industry":0,"atk":15,"def":12,"hp":80,"move":3,"range":[1,1]},
+ "archer":{"name":"弓兵","role":"隔郡射擊，打不到鄰郡","gold":150,"industry":0,"atk":13,"def":8,"hp":40,"move":2,"range":[2,2]},
+ "heavy":{"name":"重裝兵","role":"昂貴的攻防主力","gold":300,"industry":50,"atk":20,"def":20,"hp":120,"move":2,"range":[1,1]},
+ "heavycav":{"name":"重裝騎兵","role":"王牌，可攻擊 1～2 郡","gold":500,"industry":100,"atk":30,"def":30,"hp":250,"move":3,"range":[1,2]}
+}

@@ -1,0 +1,63 @@
+import type { World } from '../core/world';
+type C = CanvasRenderingContext2D;
+const rng = (a: number) => () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t), css = (c: number[], a = 1) => `rgba(${c.map((v) => v | 0).join()},${a})`;
+export const pathOf = (pl: [number, number][]) => { const p = new Path2D(); pl.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); return p; };
+export const inside = (pl: [number, number][], x: number, y: number) => { let c = false; for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) { const [a, b] = pl[i], [d, e] = pl[j]; if (b > y !== e > y && x < (d - a) * (y - b) / (e - b) + a) c = !c; } return c; };
+export interface Seg { a: [number, number]; b: [number, number]; p: number; q: number } // q=-1 表示海岸
+export function segments(w: World): Seg[] {
+  const m = new Map<string, Seg>(); w.provinces.forEach((pr, p) => pr.polygon.forEach((a, k) => { const b = pr.polygon[(k + 1) % pr.polygon.length], A = a.join(), B = b.join(), key = A < B ? A + '|' + B : B + '|' + A, s = m.get(key); if (s) s.q = p; else m.set(key, { a, b, p, q: -1 }); })); return [...m.values()];
+}
+/** 將地形、海洋、河流與靜態郡界畫成一張底圖。 */
+export function paintMap(w: World, scale: number, segs: Seg[]) {
+  const cv = document.createElement('canvas'); cv.width = Math.round(w.width * scale); cv.height = Math.round(w.height * scale);
+  const g = cv.getContext('2d')!, r = rng(99), W = w.width, H = w.height; g.scale(scale, scale); g.lineJoin = g.lineCap = 'round';
+  const paths = w.provinces.map((p) => pathOf(p.polygon)), land = new Path2D(), coast = new Path2D(); paths.forEach((p) => land.addPath(p));
+  for (const s of segs) if (s.q < 0) { coast.moveTo(...s.a); coast.lineTo(...s.b); }
+  const sea = g.createRadialGradient(W * .5, H * .48, 100, W * .5, H * .5, W * .62); sea.addColorStop(0, '#3c7f84'); sea.addColorStop(.6, '#2a636b'); sea.addColorStop(1, '#16404a'); g.fillStyle = sea; g.fillRect(0, 0, W, H);
+  // 海浪刻線
+  g.strokeStyle = 'rgba(205,232,224,.13)'; g.lineWidth = 1.6; for (let i = 0; i < W * H / 9000; i++) { const x = r() * W, y = r() * H, l = 8 + r() * 14; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y - 6, x + l, y); g.quadraticCurveTo(x + l * 1.5, y - 6, x + l * 2, y); g.stroke(); }
+  for (const [lw, a] of [[92, .07], [66, .09], [42, .12], [22, .2]]) { g.strokeStyle = `rgba(150,214,200,${a})`; g.lineWidth = lw; g.stroke(coast); }
+  g.save(); g.translate(5, 9); g.fillStyle = 'rgba(8,24,30,.45)'; g.fill(land); g.restore();
+  g.strokeStyle = '#e7dcae'; g.lineWidth = 9; g.stroke(coast);
+  // 陸地底色：縮小後放大，讓地形自然過渡
+  const k = 1 / 22, sm = document.createElement('canvas'); sm.width = Math.ceil(W * k); sm.height = Math.ceil(H * k); const q = sm.getContext('2d')!; q.scale(k, k);
+  const biome = (x: number, y: number) => { const v = y / H, u = x / W; let c = mix([134, 154, 88], [190, 172, 104], Math.max(0, (v - .5) * 1.9)); c = mix(c, [206, 212, 204], Math.max(0, (.36 - v) * 2.7)); return mix(c, [172, 130, 88], Math.max(0, (.34 - u) * 1.9)); };
+  const tt = { plain: [0, 0, 0, 0], forest: [66, 98, 58, .5], hill: [150, 128, 82, .45], mountain: [128, 118, 106, .6] };
+  q.fillStyle = css(biome(W / 2, H / 2)); q.fillRect(0, 0, W, H); w.provinces.forEach((p, i) => { const t = tt[p.terrain], c = mix(biome(...p.anchor), t.slice(0, 3), t[3]); q.fillStyle = q.strokeStyle = css(c); q.lineWidth = 50; q.fill(paths[i]); q.stroke(paths[i]); });
+  w.provinces.forEach((p, i) => { const t = tt[p.terrain]; q.fillStyle = css(mix(biome(...p.anchor), t.slice(0, 3), t[3])); q.fill(paths[i]); });
+  g.save(); g.clip(land); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(sm, 0, 0, sm.width / k, sm.height / k);
+  // 紙張顆粒與筆觸
+  const n = document.createElement('canvas'); n.width = n.height = 256; const ng = n.getContext('2d')!, id = ng.createImageData(256, 256); for (let i = 0; i < id.data.length; i += 4) { const v = r() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 20; } ng.putImageData(id, 0, 0); g.fillStyle = g.createPattern(n, 'repeat')!; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < W * H / 1500; i++) { const x = r() * W, y = r() * H; g.fillStyle = r() < .5 ? 'rgba(255,248,214,.07)' : 'rgba(48,40,20,.06)'; g.beginPath(); g.ellipse(x, y, 10 + r() * 34, 4 + r() * 12, r() * 3, 0, 7); g.fill(); }
+  g.restore();
+  // 河流
+  const riv = (c: string, a: number, b: number) => { for (const pts of w.rivers) for (let i = 1; i < pts.length; i++) { const t = i / pts.length; g.strokeStyle = c; g.lineWidth = a + (b - a) * t; g.beginPath(); g.moveTo(...pts[i - 1]); g.lineTo(...pts[i]); g.stroke(); } };
+  g.save(); g.clip(land); riv('#2f5f63', 5, 13); riv('#62a6a6', 2.5, 9); g.restore();
+  // 郡界、州界
+  const isR = new Set(w.rivers.flatMap((p) => p.map((v) => v.join()))), pb = new Path2D(), sb = new Path2D(); for (const s of segs) if (s.q >= 0) { const t = w.stateOf[s.p] !== w.stateOf[s.q] ? sb : pb; if (isR.has(s.a.join()) && isR.has(s.b.join())) continue; t.moveTo(...s.a); t.lineTo(...s.b); }
+  g.strokeStyle = 'rgba(50,38,22,.42)'; g.lineWidth = 1.5; g.stroke(pb); g.strokeStyle = 'rgba(244,232,196,.35)'; g.lineWidth = 6; g.stroke(sb); g.strokeStyle = 'rgba(50,34,20,.8)'; g.lineWidth = 2.8; g.stroke(sb);
+  g.strokeStyle = '#473a26'; g.lineWidth = 2.4; g.stroke(coast);
+  // 地貌圖案
+  const gl: { y: number; f: () => void }[] = [];
+  w.provinces.forEach((p) => {
+    const xs = p.polygon.map((v) => v[0]), ys = p.polygon.map((v) => v[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), put: [number, number][] = [], want = { plain: 7, forest: 34, hill: 11, mountain: 10 }[p.terrain], gap = { plain: 24, forest: 11, hill: 22, mountain: 24 }[p.terrain], mar = { plain: 9, forest: 8, hill: 14, mountain: 15 }[p.terrain];
+    for (let t = 0; t < 500 && put.length < want; t++) { const x = x0 + r() * (x1 - x0), y = y0 + r() * (y1 - y0); if (!inside(p.polygon, x, y) || Math.hypot((x - p.anchor[0]) * .9, y - p.anchor[1] - 4) < (p.city ? 42 : 31) || put.some((o) => Math.hypot(o[0] - x, o[1] - y) < gap) || p.polygon.some((o) => Math.hypot(o[0] - x, o[1] - y) < mar)) continue; put.push([x, y]); }
+    const north = p.anchor[1] / H < .3, south = p.anchor[1] / H > .7;
+    for (const [x, y] of put) { const z = .8 + r() * .5, e = r(); gl.push({ y, f: () => p.terrain === 'mountain' ? mountain(g, x, y + 8, 15 * z, north) : p.terrain === 'hill' ? hill(g, x, y, 12 * z) : p.terrain === 'forest' ? tree(g, x, y, 7.5 * z, north, south, e) : e < .5 ? field(g, x, y, 9 * z, e) : e < .68 ? hut(g, x, y) : tree(g, x, y, 5.5, north, south, e) }); }
+  });
+  gl.sort((a, b) => a.y - b.y).forEach((v) => v.f());
+  w.provinces.forEach((p) => p.city && city(g, p.anchor[0] - 21, p.anchor[1] - 6, p.city === 'capital' ? 1.5 : 1));
+  compass(g, W - 150, H - 150);
+  const vg = g.createRadialGradient(W / 2, H / 2, H * .5, W / 2, H / 2, W * .66); vg.addColorStop(0, 'rgba(10,20,24,0)'); vg.addColorStop(1, 'rgba(6,18,22,.5)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  for (const [x0, y0, x1, y1] of [[0, 0, 170, 0], [W, 0, W - 170, 0], [0, 0, 0, 150], [0, H, 0, H - 150]]) { const e = g.createLinearGradient(x0, y0, x1, y1); e.addColorStop(0, '#113740'); e.addColorStop(.1, '#113740'); e.addColorStop(1, 'rgba(17,55,64,0)'); g.fillStyle = e; g.fillRect(0, 0, W, H); }
+  return cv;
+}
+const poly = (g: C, f: string, ...p: number[]) => { g.fillStyle = f; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fill(); };
+function mountain(g: C, x: number, y: number, s: number, snow: boolean) { g.fillStyle = 'rgba(40,30,20,.25)'; g.beginPath(); g.ellipse(x + 4, y, s * 1.1, s * .25, 0, 0, 7); g.fill(); poly(g, '#b3a488', x - s, y, x - s * .35, y - s * .9, x, y - s * 1.6, x + s * .1, y - s * .7, x - s * .1, y); poly(g, '#6d6253', x, y - s * 1.6, x + s * .5, y - s * .75, x + s, y, x - s * .1, y, x + s * .1, y - s * .7); if (snow || s > 16) { poly(g, '#f3f0e6', x, y - s * 1.6, x - s * .36, y - s * .92, x - s * .14, y - s * 1.02, x + s * .06, y - s * .85); poly(g, '#c9cfd0', x, y - s * 1.6, x + s * .33, y - s * 1.02, x + s * .06, y - s * .85); } g.strokeStyle = 'rgba(48,38,26,.8)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - s, y); g.lineTo(x - s * .35, y - s * .9); g.lineTo(x, y - s * 1.6); g.lineTo(x + s * .5, y - s * .75); g.lineTo(x + s, y); g.stroke(); }
+function hill(g: C, x: number, y: number, s: number) { g.fillStyle = '#a8935c'; g.beginPath(); g.ellipse(x, y, s, s * .75, 0, Math.PI, 0); g.fill(); g.fillStyle = 'rgba(70,54,28,.35)'; g.beginPath(); g.moveTo(x + s, y); g.quadraticCurveTo(x + s * .8, y - s * .8, x, y - s * .75); g.quadraticCurveTo(x + s * .4, y - s * .3, x + s * .3, y); g.fill(); g.strokeStyle = 'rgba(66,50,28,.75)'; g.lineWidth = 1.3; g.beginPath(); g.ellipse(x, y, s, s * .75, 0, Math.PI, 0); g.stroke(); }
+function tree(g: C, x: number, y: number, s: number, n: boolean, so: boolean, e: number) { g.fillStyle = 'rgba(28,32,16,.28)'; g.beginPath(); g.ellipse(x + 2, y + 1, s * .8, s * .3, 0, 0, 7); g.fill(); if (n) { poly(g, '#3f6152', x, y - s * 2.1, x - s * .75, y, x + s * .75, y); poly(g, '#2b4740', x, y - s * 2.1, x + s * .1, y, x + s * .75, y); poly(g, 'rgba(238,242,236,.85)', x, y - s * 2.1, x - s * .3, y - s * 1.25, x + s * .12, y - s * 1.35); return; } const a = so ? ['#7e8a3d', '#5b672e'] : e < .5 ? ['#587a3f', '#3d5a30'] : ['#6a8a45', '#486538']; g.fillStyle = '#4c3721'; g.fillRect(x - 1, y - s * .6, 2, s * .6); g.fillStyle = a[1]; g.beginPath(); g.arc(x, y - s * 1.05, s * .8, 0, 7); g.fill(); g.fillStyle = a[0]; g.beginPath(); g.arc(x - s * .18, y - s * 1.2, s * .58, 0, 7); g.fill(); }
+function field(g: C, x: number, y: number, s: number, e: number) { g.save(); g.translate(x, y); g.rotate(e * 2 - .5); g.fillStyle = e < .25 ? 'rgba(206,178,88,.6)' : 'rgba(112,134,62,.5)'; g.fillRect(-s, -s * .55, s * 2, s * 1.1); g.strokeStyle = 'rgba(70,56,24,.4)'; g.lineWidth = .9; for (let i = -2; i < 3; i++) { g.beginPath(); g.moveTo(-s, i * s * .22); g.lineTo(s, i * s * .22); g.stroke(); } g.restore(); }
+function hut(g: C, x: number, y: number) { g.fillStyle = '#e4d6b2'; g.fillRect(x - 4, y - 5, 9, 6); poly(g, '#8a4630', x - 6, y - 5, x, y - 11, x + 7, y - 5); g.fillStyle = '#4b3422'; g.fillRect(x - 1, y - 3, 2.5, 4); }
+function city(g: C, x: number, y: number, z: number) { g.save(); g.translate(x, y); g.scale(z, z); g.fillStyle = 'rgba(30,22,12,.35)'; g.beginPath(); g.ellipse(2, 12, 23, 6, 0, 0, 7); g.fill(); const tw = (a: number, b: number, ww: number, h: number, roof: string) => { g.fillStyle = '#e6dcc2'; g.fillRect(a - ww / 2, b - h, ww / 2, h); g.fillStyle = '#b6a88a'; g.fillRect(a, b - h, ww / 2, h); poly(g, roof, a - ww / 2 - 2, b - h, a, b - h - ww * 1.05, a + ww / 2 + 2, b - h); g.strokeStyle = '#40311f'; g.lineWidth = 1; g.strokeRect(a - ww / 2, b - h, ww, h); g.fillStyle = '#40311f'; g.fillRect(a - 1, b - h * .7, 2, 3.5); }; tw(0, 4, 11, 19, '#8d3a2c'); tw(-8, 7, 8, 12, '#a24834'); tw(9, 7, 8, 13, '#a24834'); g.fillStyle = '#d8ccb0'; g.fillRect(-16, 3, 32, 9); for (let i = 0; i < 6; i++) g.fillRect(-16 + i * 5.7, 0, 3.4, 4); g.strokeStyle = '#40311f'; g.strokeRect(-16, 3, 32, 9); tw(-16, 12, 7, 12, '#8d3a2c'); tw(16, 12, 7, 12, '#8d3a2c'); g.fillStyle = '#3b2a1a'; g.beginPath(); g.arc(0, 9, 3, Math.PI, 0); g.fillRect(-3, 9, 6, 3); g.fill(); g.restore(); }
+function compass(g: C, x: number, y: number) { g.save(); g.translate(x, y); g.strokeStyle = 'rgba(232,222,184,.5)'; g.lineWidth = 2; for (const s of [70, 62]) { g.beginPath(); g.arc(0, 0, s, 0, 7); g.stroke(); } for (let i = 0; i < 8; i++) { const l = i % 2 ? 46 : 84; poly(g, 'rgba(238,228,194,.78)', 0, 0, -9, -13, 0, -l); poly(g, 'rgba(24,56,62,.85)', 0, 0, 9, -13, 0, -l); g.rotate(Math.PI / 4); } g.restore(); }
