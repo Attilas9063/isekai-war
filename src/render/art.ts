@@ -10,11 +10,11 @@ const G: Record<UnitType, string> = {
   heavycav: horse(true)
 };
 export const unitSvg = (t: UnitType, size = 64) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">${G[t]}</svg>`;
-const S: string[] = [ // 東：日出海波；西：斷岩雙峰；南：沙舟棕葉；北：霜星
-  `<path d="M12 32a20 20 0 0140 0z" fill="${L}"/><path d="M32 3v7M11 11l5 5M53 11l-5 5M3 28h6M55 28h6" stroke="${L}" stroke-width="3.5"/><path d="M6 40q6.500-6 13 0t13 0 13 0 13 0M10 50q5.500-5 11 0t11 0 11 0 11 0" fill="none" stroke="${L}" stroke-width="4"/>`,
-  `<path d="M4 54L22 14l8 15 9-21 21 46z" fill="${L}"/><path d="M22 14l8 15-5 25h-9zM39 8l21 46H42z" fill="${M}"/><path d="M30 29l4 9-3 7 4 9" stroke="${D}" stroke-width="2.500" fill="none"/>`,
-  `<path d="M32 60C29 44 30 34 33 25" stroke="${L}" stroke-width="5" fill="none"/><path d="M33 25C25 13 13 13 6 23c10-3 18-2 27 2zM33 25C41 13 53 14 59 25c-10-4-18-3-26 0zM33 25C29 12 20 5 12 7c9 4 15 10 21 18zM33 25C37 12 45 5 53 8c-9 3-14 9-20 17z" fill="${L}"/><path d="M14 60q18-10 38 0z" fill="${M}"/>`,
-  `<g stroke="${L}" stroke-width="4" stroke-linecap="round"><path d="M32 4v56M8 18l48 28M56 18L8 46"/><path d="M25 9l7 7 7-7M25 55l7-7 7 7M9 27l9-3-2-9M55 37l-9 3 2 9M55 27l-9-3 2-9M9 37l9 3-2 9" fill="none" stroke-width="3"/></g>`];
+const S: string[] = [ // 帝國：羽翼與直劍；教廷：日輪十字；城邦：三塔臨水；聖域：光環與八芒星
+  `<path d="M28 24C20 12 11 9 3 10c1 6 4 9 8 11-3 0-5 0-7-1 2 6 6 9 11 10-2 1-4 1-6 1 4 6 11 9 19 7zM36 24C44 12 53 9 61 10c-1 6-4 9-8 11 3 0 5 0 7-1-2 6-6 9-11 10 2 1 4 1 6 1-4 6-11 9-19 7z" fill="${M}"/><path d="M32 61l-4-8V21h8v32z" fill="${L}"/><path d="M32 61l4-8V21h-4z" fill="${M}"/><path d="M22 18h20v4H22z" fill="${L}"/><path d="M30 7h4v11h-4z" fill="${L}"/><circle cx="32" cy="6" r="3.500" fill="#b5342f"/>`,
+  `<g stroke="${M}" stroke-width="3.500" stroke-linecap="round"><path d="M32 3v6M32 55v6M3 32h6M55 32h6M11.500 11.500l4 4M48.500 48.500l4 4M52.500 11.500l-4 4M15.500 48.500l-4 4"/></g><circle cx="32" cy="32" r="18.500" fill="none" stroke="${L}" stroke-width="3.500"/><path d="M29 18h6v10h10v6H35v12h-6V34H19v-6h10z" fill="${L}"/>`,
+  `<path d="M25 13h3v4h3v-4h3v4h3v-4h3v33H25z" fill="${L}"/><path d="M32.500 17H37v-4h3v33h-7.500z" fill="${M}"/><path d="M8 25h3v3h3v-3h3v3h3v-3h3v21H8zM42 25h3v3h3v-3h3v3h3v-3h3v21H42z" fill="${L}"/><path d="M30 46v-8a2.500 2.500 0 015 0v8z" fill="${D}"/><path d="M14 33h3v5h-3zM48 33h3v5h-3z" fill="${D}"/><path d="M6 53q6.500-5 13 0t13 0 13 0 13 0M14 60q6-4 12 0t12 0 12 0" fill="none" stroke="${L}" stroke-width="3.200"/>`,
+  `<circle cx="32" cy="32" r="24" fill="none" stroke="${L}" stroke-width="2.800" stroke-dasharray="11 7.850"/><path d="M32 4l5.500 22.500L60 32l-22.500 5.500L32 60l-5.500-22.500L4 32l22.500-5.500z" fill="${L}"/><path d="M32 4l5.500 22.500L60 32H32z" fill="${M}"/><path d="M19 19l10 6-4 4zM45 19l-10 6 4 4zM19 45l10-6-4-4zM45 45l-10-6 4-4z" fill="${L}"/><circle cx="32" cy="32" r="4" fill="#6b4fa0"/>`];
 export const sealSvg = (n: number, size = 32) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">${S[n]}</svg>`;
 
 /** 製作者提供的英雄圖，由 tools/make-portraits.py 裁切。換圖時保持檔名即可。 */
