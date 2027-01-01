@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>異世界戰爭：疆域編輯器</title>
+<meta name="claude:search" content="奇幻世界地圖的疆域編輯器。在約三千塊領地的大陸上，用各勢力的顏色塗出國界、整區填色、在地圖上打字，可分成多個時期各畫一張並寫下當時發生的事，也會統計每個勢力的領地數。深藍海面、手繪風地圖，像地圖塗色工具或戰略遊戲地圖編輯器。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap">
+<style>
+:root{--bg:#153a40;--panel:#f3ead3;--ink:#2a2118;--mute:#6b5c48;--line:#d3c4a0;--on:#8c2318}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:light;font:16px/1.45 "Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fffaf0;border-radius:6px;min-height:40px;padding:0 12px;white-space:nowrap}
+button:hover{border-color:var(--on)}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff}
+:focus-visible{outline:3px solid #e0a526;outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100vh;height:100dvh;display:grid;grid-template:auto auto minmax(0,1fr)/248px minmax(0,1fr)}
+</style></head><body><div id="app">
+<style>
+#bar{grid-column:1/-1;background:var(--panel);border-bottom:1px solid var(--line);padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+#bar>div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#bar label{display:flex;gap:6px;align-items:center;font-size:15px;white-space:nowrap;min-height:40px}
+#bar input[type=checkbox]{width:20px;height:20px;accent-color:var(--on)}
+#bar select{min-height:40px;border:1px solid var(--line);border-radius:6px;background:#fffaf0;padding:0 6px}
+#state{font-size:14px;color:var(--mute);margin-left:auto}
+</style>
+<div id="bar">
+<div role="group" aria-label="工具" id="tools">
+<button data-t="move" title="快捷鍵 1">移動地圖</button><button data-t="paint" title="快捷鍵 2">塗色</button><button data-t="region" title="快捷鍵 3">整區填色</button><button data-t="erase" title="快捷鍵 4">擦掉</button><button data-t="text" title="快捷鍵 5">打字</button></div>
+<div id="brushbox"><label>筆刷 <select id="brush"><option value="0">1 格</option><option value="1" selected>小（約 7 格）</option><option value="2">中（約 19 格）</option><option value="4">大（約 60 格）</option></select></label></div>
+<div id="textbox" hidden><label>字級 <select id="size"><option value="90">小</option><option value="150" selected>中</option><option value="270">大</option></select></label></div>
+<div><label><input type="checkbox" id="keep">只塗空白處</label><label><input type="checkbox" id="nums" checked>區號</label></div>
+<div><button id="undo" title="Ctrl+Z">復原</button><button id="redo" title="Ctrl+Y">重做</button><button id="fit">看全圖</button><button id="save" hidden>存成圖片</button><button id="clear">清空這張</button></div>
+<span id="state" role="status">讀取中…</span>
+</div>
+<style>
+#eras{grid-column:1/-1;background:#e6d8b6;border-bottom:1px solid var(--line);padding:6px 12px;display:flex;gap:6px;align-items:center;overflow-x:auto}
+#eras>*{flex:none}#tabs{display:flex;gap:6px}#tabs button{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+#note{width:100%;min-height:110px;resize:vertical;border:1px solid var(--line);border-radius:6px;background:#fffaf0;color:inherit;font:inherit;padding:8px;display:block;margin-top:4px}
+.nl{display:block;font-size:14px;color:var(--mute);margin:14px 4px 0}
+</style>
+<div id="eras"><span>時期</span><div id="tabs" role="group" aria-label="時期"></div><button id="enew">新增時期</button><button id="eedit">編輯時期</button></div>
+<style>
+#side{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:10px}
+#side h1{font:700 20px/1.3 "Noto Serif TC",serif;margin:2px 4px 2px}
+#side p{font-size:14px;color:var(--mute);margin:0 4px 10px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 44px;margin-bottom:4px}
+.f .pick{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;min-height:44px;border-color:transparent;background:none;padding:0 8px}
+.f .pick:hover{border-color:var(--line)}
+.f .pick[aria-pressed=true]{background:#fffaf0;color:var(--ink);border-color:var(--on);box-shadow:inset 0 0 0 1px var(--on)}
+.f i{width:24px;height:24px;border-radius:4px;border:1px solid #0005}
+.f b{font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.f span{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.f .ed{border:0;background:none;font-size:14px;color:var(--mute);padding:0}
+#add{width:100%;margin-top:4px}
+#stage{position:relative;overflow:hidden;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#info{position:absolute;left:10px;bottom:10px;background:#1b130ce0;color:#fbf3dc;padding:5px 10px;border-radius:5px;font-size:14px;pointer-events:none}
+#info:empty{display:none}
+#zoom{position:absolute;right:10px;bottom:10px;display:grid;gap:6px}#zoom button{width:44px;height:44px;padding:0;font-size:22px}
+#typing{position:absolute;width:240px;padding:8px;background:var(--panel);border:2px solid var(--on);border-radius:8px;display:grid;gap:6px}
+#ecw[hidden],#emv[hidden],#typing[hidden],#textbox[hidden],#brushbox[hidden]{display:none!important}
+#typing input{min-height:44px;border:1px solid var(--line);border-radius:5px;padding:0 8px;background:#fff;width:100%}
+#typing div{display:flex;gap:6px}#typing button{flex:1;padding:0 6px}
+dialog{border:0;border-radius:10px;background:var(--panel);color:var(--ink);padding:20px;width:min(340px,92vw)}
+dialog::backdrop{background:#0009}dialog h2{margin:0 0 12px;font-size:20px}
+dialog label{display:grid;gap:4px;margin-bottom:12px;font-size:15px}
+dialog input,dialog select{min-height:44px;width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:4px 8px}
+dialog div{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}.go{background:var(--on);color:#fff}
+@media(max-width:640px){#app{grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr)}#side{order:3;border:0;max-height:26vh}#eras{padding:6px}#side h1,#side p{display:none}#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 6px}#bar{padding:6px;gap:4px 8px}#bar button{padding:0 9px}}
+</style>
+<div id="side"><h1>疆域編輯器</h1><p>選一個勢力，再到地圖上塗。</p><div id="list"></div><button id="add">新增勢力</button><label class="nl" for="note">這個時期發生了什麼事</label><textarea id="note" maxlength="4000" placeholder="想到什麼就寫什麼，之後討論劇情用"></textarea></div>
+<div id="stage"><canvas id="cv" tabindex="0" aria-label="世界地圖"></canvas><div id="info"></div>
+<div id="zoom"><button id="zin" aria-label="放大">＋</button><button id="zout" aria-label="縮小">－</button></div>
+<div id="typing" hidden><input id="word" maxlength="40" placeholder="輸入文字" aria-label="地圖文字"><div><button id="wok" class="go">確定</button><button id="wdel">刪除</button><button id="wno">取消</button></div></div></div>
+</div>
+<dialog id="fd"><h2 id="fh">勢力</h2><label>名稱<input id="fn" maxlength="12"></label><label>顏色<input id="fc" type="color"></label><div><button id="fx">刪除</button><button id="fq">取消</button><button id="fo" class="go">確定</button></div></dialog>
+<dialog id="cd"><h2>要清空這個時期的顏色和文字嗎？</h2><p>清空後還是可以按「復原」救回來。</p><div><button id="cq">取消</button><button id="co" class="go">清空</button></div></dialog>
+<dialog id="ed"><h2 id="eh">時期</h2><label>名稱<input id="en" maxlength="24" placeholder="例如：內亂前、女大公起兵"></label><label id="ecw">從哪裡開始畫<select id="ec"><option value="copy">複製目前這個時期</option><option value="">空白地圖</option></select></label><div id="emv"><button id="el">往前移</button><button id="er">往後移</button><button id="ex">刪除</button></div><div style="margin-top:12px"><button id="eq">取消</button><button id="eo" class="go">確定</button></div></dialog>
+<script>
+{
+const $=i=>document.getElementById(i),W=13219,H=6687,KEY='isekai-territory-v2'
+const BASE=[['empire','帝國','#5f2f92'],['church','教廷','#d29a2e'],['kingdom','王國','#2f74d0'],['sanctum','聖域','#b89bf0'],['horde','蠻族','#c8342a'],['tribe','部落','#1f8a4c'],['city','城邦','#f07fa2'],['outlaw','罪域','#dfe6ea']].map(([id,name,color])=>({id,name,color}))
+// S 是全部會被儲存的內容；eras 是各時期，每期的 own[i] 是第 i 塊領地的勢力 id（空字串＝無主）
+const FIRST=()=>({id:'e1',name:'時期 1',note:'',own:[],labels:[{x:8300,y:5140,t:'關隘',size:150}]})
+let S={ts:0,at:'e1',eras:[FIRST()],factions:BASE,get own(){return E().own},set own(v){E().own=v},get labels(){return E().labels},set labels(v){E().labels=v}},cells=[],ready=false
+const E=()=>S.eras.find(e=>e.id===S.at)||S.eras[0]
+let tool='paint',cur='empire',past=[],future=[],v={x:0,y:0,s:.1},hover=-1,mouse=null,edit=null
+const cv=$('cv'),g=cv.getContext('2d'),img=new Image(),regionLine=new Path2D();let pairs=[],regC=[],fills=new Map(),edges=new Path2D()
+const fac=id=>S.factions.find(f=>f.id===id)
+// 存檔時每期的歸屬壓成一個字串：每塊領地一個字元，'.' 是無主，其餘是 factions 的序號（36 進位）
+const pack=()=>{const ix=Object.fromEntries(S.factions.map((f,i)=>[f.id,i.toString(36)]));return{v:2,ts:S.ts,at:S.at,factions:S.factions,eras:S.eras.map(e=>({id:e.id,name:e.name,note:e.note||'',labels:e.labels,own:e.own.map(f=>ix[f]??'.').join('')}))}}
+const load=d=>{const fs=(d.factions?.length?d.factions:BASE).map(x=>({...x})),es=d.eras?.length?d.eras:[FIRST()];S.ts=d.ts||0;S.factions=fs;S.eras=es.map(e=>({id:e.id,name:e.name,note:e.note||'',labels:(e.labels||[]).map(x=>({...x})),own:cells.map((_,i)=>fs[parseInt(e.own?.[i],36)]?.id||'')}));if(!S.eras.some(e=>e.id===S.at))S.at=S.eras.some(e=>e.id===d.at)?d.at:S.eras[0].id;if(!fac(cur))cur=fs[0].id;rebuild();tabs()}
+const copy=()=>({at:S.at,eras:S.eras.map(e=>({...e,own:[...e.own],labels:e.labels.map(x=>({...x}))})),factions:S.factions.map(x=>({...x}))})
+
+// ── 儲存：先存在這台電腦，再存到雲端 ──
+let db=null,ref=null,cloud=false,timer=0,busy=false,again=false
+const say=t=>$('state').textContent=t
+const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(pack()))}catch{}}
+const push=async()=>{if(!cloud)return;if(busy){again=true;return}busy=true;say('儲存中…');const sent=S.ts;try{await ref.set(JSON.parse(JSON.stringify(pack())));if(S.ts===sent)say('已儲存')}catch{say('雲端儲存失敗，已先存在這台電腦');clearTimeout(timer);timer=setTimeout(push,8000)}busy=false;if(again){again=false;push()}}
+const changed=()=>{S.ts=Date.now();rebuild();local();if(cloud)say('儲存中…');clearTimeout(timer);timer=setTimeout(push,900)}
+const connect=async()=>{let wait=setTimeout(()=>say('尚未連上雲端，先存在這台電腦'),10000)
+ try{db=await window.claude?.use('db')}catch{}
+ if(!db){clearTimeout(wait);say('只存在這台電腦');return}
+ ref=db.doc('map/v2')
+ ref.onSnapshot(s=>{if(s.metadata?.fromCache)return;clearTimeout(wait);const first=!cloud;cloud=true;const d=s.exists?s.data():null
+  if(d&&d.ts>S.ts){load(JSON.parse(JSON.stringify(d)));past=[];future=[];local();say('已儲存')}else if(first&&S.ts&&(!d||d.ts<S.ts))push();else if(first)say(d?'已儲存':'會自動儲存')},()=>{clearTimeout(wait);say('雲端連線中斷，先存在這台電腦')})}
+
+// ── 復原 ──
+const mark=()=>{past.push(copy());if(past.length>80)past.shift();future=[]}
+const step=(a,b)=>{if(!a.length)return;close();b.push(copy());const notes=new Map(S.eras.map(e=>[e.id,e.note]));Object.assign(S,a.pop());for(const e of S.eras)if(notes.has(e.id))e.note=notes.get(e.id);if(!fac(cur))cur=S.factions[0].id;changed();tabs()}
+
+// ── 時期 ──
+const tabs=()=>{$('tabs').replaceChildren(...S.eras.map(e=>{const b=document.createElement('button');b.textContent=e.name;b.setAttribute('aria-pressed',e===E());b.onclick=()=>go(e.id);return b}));$('note').value=E().note||''}
+const go=id=>{if(edit)okText();S.at=id;rebuild();tabs();local()}
+let isNew=false;const openE=n=>{if(edit)okText();isNew=n;$('eh').textContent=n?'新增時期':'編輯時期';$('en').value=n?'時期 '+(S.eras.length+1):E().name;$('ecw').hidden=!n;$('emv').hidden=n;const i=S.eras.indexOf(E());$('el').disabled=i<1;$('er').disabled=i===S.eras.length-1;$('ex').disabled=S.eras.length<2;$('ed').showModal();$('en').select()}
+const shift=d=>{mark();const i=S.eras.indexOf(E()),[e]=S.eras.splice(i,1);S.eras.splice(i+d,0,e);$('ed').close();changed();tabs()}
+$('enew').onclick=()=>openE(true);$('eedit').onclick=()=>openE(false);$('eq').onclick=()=>$('ed').close();$('el').onclick=()=>shift(-1);$('er').onclick=()=>shift(1)
+$('eo').onclick=()=>{const name=$('en').value.trim();if(!name){$('en').focus();return}mark();if(isNew){const o=E(),c=$('ec').value==='copy',e={id:'e'+Date.now().toString(36),name,note:'',own:c?[...o.own]:o.own.map(()=>''),labels:c?o.labels.map(x=>({...x})):[]};S.eras.splice(S.eras.indexOf(o)+1,0,e);S.at=e.id}else E().name=name;$('ed').close();changed();tabs()}
+$('ex').onclick=()=>{mark();const i=S.eras.indexOf(E());S.eras.splice(i,1);S.at=S.eras[Math.max(0,i-1)].id;$('ed').close();changed();tabs()}
+$('en').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('eo').click()}}
+$('note').oninput=()=>{E().note=$('note').value;S.ts=Date.now();local();clearTimeout(timer);timer=setTimeout(push,900)}
+
+// ── 畫圖 ──
+const rebuild=()=>{fills=new Map();S.own.forEach((f,i)=>{if(!f)return;if(!fills.has(f))fills.set(f,new Path2D());fills.get(f).addPath(cells[i].path)});edges=new Path2D();for(const p of pairs)if(S.own[p.a]!==S.own[p.b])edges.addPath(p.path);list();$('undo').disabled=!past.length;$('redo').disabled=!future.length;ask()}
+let raf=0;const ask=()=>{raf||=requestAnimationFrame(()=>{raf=0;draw(g,cv.width,cv.height,v,true)})}
+const SER='"Noto Serif TC","PMingLiU",serif'
+const draw=(g,w,h,v,live)=>{const d=live?devicePixelRatio||1:1;g.setTransform(1,0,0,1,0,0);g.fillStyle='#153a40';g.fillRect(0,0,w,h);const k=v.s*d;g.setTransform(k,0,0,k,-v.x*k,-v.y*k);g.imageSmoothingQuality='high';if(img.naturalWidth)g.drawImage(img,0,0,W,H)
+ g.lineJoin=g.lineCap='round';for(const [f,p] of fills){g.globalAlpha=.6;g.fillStyle=fac(f)?.color||'#888';g.fill(p)}g.globalAlpha=1
+ if($('nums').checked){g.strokeStyle='#fff4cdcc';g.lineWidth=1.5/v.s;g.setLineDash([7/v.s,5/v.s]);g.stroke(regionLine);g.setLineDash([])}
+ g.strokeStyle='#1a0f08';g.lineWidth=Math.max(7,2.2/v.s);g.stroke(edges)
+ if(live&&hover>=0&&(tool==='paint'||tool==='erase'||tool==='region')){g.strokeStyle='#fff';g.lineWidth=2/v.s;for(const i of area(hover))g.stroke(cells[i].path)}
+ if($('nums').checked){const r=Math.max(62,11/v.s);g.textAlign='center';g.textBaseline='middle';g.font=`700 ${r*1.15}px ${SER}`;for(const c of regC){g.fillStyle='#18120cb8';g.beginPath();g.arc(c.x,c.y,r,0,7);g.fill();g.fillStyle='#fff6dd';g.fillText(c.n,c.x,c.y+r*.04)}}
+ g.textAlign='center';g.textBaseline='middle';for(const l of S.labels){if(live&&edit?.label===l&&!$('typing').hidden)continue;g.font=`700 ${l.size}px ${SER}`;g.lineWidth=l.size*.2;g.strokeStyle='#1a0f08';g.strokeText(l.t,l.x,l.y);g.fillStyle='#fff6dd';g.fillText(l.t,l.x,l.y)}}
+const size=()=>{const r=$('stage').getBoundingClientRect(),d=devicePixelRatio||1,first=!cv.dataset.on;cv.width=Math.max(1,r.width*d);cv.height=Math.max(1,r.height*d);cv.dataset.on=1;if(first||wasFit)fit();else ask()}
+let wasFit=true;const minS=()=>Math.min(cv.clientWidth/W,cv.clientHeight/H)
+const fit=()=>{v.s=minS();v.x=W/2-cv.clientWidth/2/v.s;v.y=H/2-cv.clientHeight/2/v.s;wasFit=true;ask()}
+const clampV=()=>{const w=cv.clientWidth/v.s,h=cv.clientHeight/v.s;v.x=Math.min(W-w*.3,Math.max(-w*.7,v.x));v.y=Math.min(H-h*.3,Math.max(-h*.7,v.y))}
+const zoomAt=(f,x,y)=>{const s=Math.min(1.6,Math.max(minS()*.9,v.s*f)),wx=v.x+x/v.s,wy=v.y+y/v.s;v.s=s;v.x=wx-x/s;v.y=wy-y/s;wasFit=false;clampV();ask()}
+
+// ── 勢力清單 ──
+const list=()=>{const n={};S.own.forEach(f=>n[f]=(n[f]||0)+1);$('list').replaceChildren(...S.factions.map(f=>{const r=document.createElement('div'),p=document.createElement('button'),e=document.createElement('button'),i=document.createElement('i'),b=document.createElement('b'),s=document.createElement('span');r.className='f';p.className='pick';e.className='ed';p.setAttribute('aria-pressed',f.id===cur);i.style.background=f.color;b.textContent=f.name;s.textContent=n[f.id]||0;p.append(i,b,s);e.textContent='編輯';e.setAttribute('aria-label','編輯'+f.name);p.onclick=()=>{cur=f.id;if(tool!=='paint'&&tool!=='region')setTool('paint');list()};e.onclick=()=>openF(f);r.append(p,e);return r}),Object.assign(document.createElement('p'),{textContent:`無主 ${n['']||0}　共 ${S.own.length} 塊`}))}
+let ef=null;const openF=f=>{ef=f;$('fh').textContent=f?'編輯勢力':'新增勢力';$('fn').value=f?.name||'';$('fc').value=f?.color||'#e07b28';$('fx').hidden=!f||S.factions.length<2;$('fd').showModal()}
+$('add').onclick=()=>S.factions.length<35&&openF(null);$('fq').onclick=()=>$('fd').close()
+$('fo').onclick=()=>{const name=$('fn').value.trim();if(!name){$('fn').focus();return}mark();if(ef){const f=fac(ef.id);f.name=name;f.color=$('fc').value}else{const f={id:'x'+Date.now().toString(36),name,color:$('fc').value};S.factions.push(f);cur=f.id}$('fd').close();changed()}
+$('fx').onclick=()=>{mark();for(const e of S.eras)e.own=e.own.map(o=>o===ef.id?'':o);S.factions=S.factions.filter(f=>f.id!==ef.id);if(cur===ef.id)cur=S.factions[0].id;$('fd').close();changed()}
+$('fn').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('fo').click()}}
+
+// ── 找格子 ──
+const grid=new Map(),GS=160
+const hit=(x,y)=>{const gx=Math.floor(x/GS),gy=Math.floor(y/GS),c=[];for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)c.push(...grid.get((gx+i)+','+(gy+j))||[]);c.sort((a,b)=>Math.hypot(cells[a].a[0]-x,cells[a].a[1]-y)-Math.hypot(cells[b].a[0]-x,cells[b].a[1]-y));g.save();g.setTransform(1,0,0,1,0,0);const r=c.slice(0,5).find(i=>g.isPointInPath(cells[i].path,x,y));g.restore();return r??-1}
+const area=i=>{if(tool==='region')return regC[cells[i].r-1].m;let s=new Set([i]),f=[i];for(let k=+$('brush').value;k--;){const n=[];for(const a of f)for(const b of cells[a].n)if(!s.has(b)){s.add(b);n.push(b)}f=n}return[...s]}
+const put=i=>{if(i<0)return false;const to=tool==='erase'?'':cur;let c=false;for(const k of area(i)){if(S.own[k]===to||(to&&$('keep').checked&&S.own[k]))continue;S.own[k]=to;c=true}return c}
+const labelAt=(x,y)=>[...S.labels].reverse().find(l=>{g.font=`700 ${l.size}px ${SER}`;return Math.abs(x-l.x)<Math.max(g.measureText(l.t).width/2,16/v.s)&&Math.abs(y-l.y)<Math.max(l.size*.6,16/v.s)})
+
+// ── 打字 ──
+const place=()=>{if(!edit)return;const b=$('typing'),w=cv.clientWidth,h=cv.clientHeight;b.style.left=Math.max(4,Math.min(w-244,(edit.x-v.x)*v.s-120))+'px';b.style.top=Math.max(4,Math.min(h-116,(edit.y-v.y)*v.s-30))+'px'}
+const open=(x,y,label)=>{edit={x,y,label};$('word').value=label?.t||'';$('wdel').hidden=!label;if(label)$('size').value=label.size;$('typing').hidden=false;place();$('word').focus();ask()}
+const close=()=>{$('typing').hidden=true;edit=null;ask()}
+const okText=()=>{if(!edit)return;const t=$('word').value.trim(),l=edit.label,z=+$('size').value;if(!t&&!l||l&&l.t===t&&l.size===z){close();return}mark();if(l){const i=S.labels.indexOf(l);if(t)S.labels[i]={...l,t,size:z};else S.labels.splice(i,1)}else S.labels.push({x:Math.round(edit.x),y:Math.round(edit.y),t,size:z});close();changed()}
+$('wok').onclick=okText;$('wno').onclick=close;$('wdel').onclick=()=>{mark();S.labels=S.labels.filter(l=>l!==edit.label);close();changed()}
+$('word').onkeydown=e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Enter')okText();if(e.key==='Escape')close()}
+
+// ── 滑鼠與觸控 ──
+const pts=new Map();let act=null
+const at=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]},world=([x,y])=>[v.x+x/v.s,v.y+y/v.s]
+const endAct=()=>{if(act?.type==='paint'&&act.dirty)changed();if(act?.type==='label'&&act.moved)changed();act=null}
+cv.onpointerdown=e=>{if(!ready)return;cv.setPointerCapture(e.pointerId);const p=at(e);pts.set(e.pointerId,p)
+ if(pts.size===2){if(act?.type==='paint'&&act.dirty){Object.assign(S,past.pop());rebuild()}const[a,b]=[...pts.values()];act={type:'pinch',d:Math.hypot(a[0]-b[0],a[1]-b[1]),m:[(a[0]+b[0])/2,(a[1]+b[1])/2]};return}
+ if(pts.size>2)return
+ const[x,y]=world(p)
+ if(tool==='move'||e.button===1||e.button===2||space){act={type:'pan',p};cv.style.cursor='grabbing';return}
+ if(tool==='text'){if(edit)okText();const l=labelAt(x,y);act=l?{type:'label',l,dx:l.x-x,dy:l.y-y,p}:{type:'new',p};return}
+ act={type:'paint',last:[x,y],dirty:false};paintTo(x,y)}
+const paintTo=(x,y)=>{const[a,b]=act.last,n=Math.max(1,Math.ceil(Math.hypot(x-a,y-b)/50)),before=act.dirty?null:copy();let c=false;for(let k=1;k<=n;k++)c=put(hit(a+(x-a)*k/n,b+(y-b)*k/n))||c;act.last=[x,y];if(c){if(!act.dirty){past.push(before);if(past.length>80)past.shift();future=[];act.dirty=true}rebuild()}}
+cv.onpointermove=e=>{if(!ready)return;const p=at(e),[x,y]=world(p),old=pts.get(e.pointerId);if(old)pts.set(e.pointerId,p)
+ if(act?.type==='pinch'){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];v.x-=(m[0]-act.m[0])/v.s;v.y-=(m[1]-act.m[1])/v.s;zoomAt(d/act.d,...m);act.d=d;act.m=m;place();return}
+ if(act?.type==='pan'){v.x-=(p[0]-act.p[0])/v.s;v.y-=(p[1]-act.p[1])/v.s;act.p=p;wasFit=false;clampV();place();ask();return}
+ const h=hit(x,y);if(h!==hover){hover=h;$('info').textContent=h<0?'':`第 ${cells[h].r} 區　${{plain:'平原',forest:'森林',hill:'丘陵',mountain:'山地'}[cells[h].t]}　${fac(S.own[h])?.name||'無主'}`;ask()}
+ if(act?.type==='paint')paintTo(x,y)
+ if(act?.type==='label'&&(act.moved||Math.hypot(p[0]-act.p[0],p[1]-act.p[1])>5)){if(!act.moved){mark();act.moved=true}act.l.x=Math.round(x+act.dx);act.l.y=Math.round(y+act.dy);ask()}}
+cv.onpointerup=e=>{const p=at(e);pts.delete(e.pointerId);if(act?.type==='new'&&Math.hypot(p[0]-act.p[0],p[1]-act.p[1])<8){act=null;open(...world(p));return}if(act?.type==='label'&&!act.moved){const l=act.l;act=null;open(l.x,l.y,l);return}endAct();cursor()}
+cv.onpointercancel=e=>{pts.delete(e.pointerId);endAct();cursor()}
+cv.onpointerleave=()=>{if(!act){hover=-1;$('info').textContent='';ask()}}
+cv.oncontextmenu=e=>e.preventDefault()
+cv.addEventListener('mousedown',e=>{if(e.button===1||tool==='text')e.preventDefault()})
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*(e.deltaMode?.05:.0015)),...at(e));place()},{passive:false})
+
+// ── 按鈕與快捷鍵 ──
+let space=false;const cursor=()=>cv.style.cursor=space||tool==='move'?'grab':tool==='text'?'text':'crosshair'
+const setTool=t=>{if(edit)okText();tool=t;for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.t===t);$('brushbox').hidden=t!=='paint'&&t!=='erase';$('textbox').hidden=t!=='text';cursor();ask()}
+$('tools').onclick=e=>{const b=e.target.closest('button');if(b)setTool(b.dataset.t)}
+$('size').onchange=()=>edit&&$('word').focus();$('nums').onchange=ask;$('brush').onchange=ask
+$('undo').onclick=()=>step(past,future);$('redo').onclick=()=>step(future,past);$('fit').onclick=()=>{fit();place()}
+$('zin').onclick=()=>{zoomAt(1.4,cv.clientWidth/2,cv.clientHeight/2);place()};$('zout').onclick=()=>{zoomAt(1/1.4,cv.clientWidth/2,cv.clientHeight/2);place()}
+$('clear').onclick=()=>$('cd').showModal();$('cq').onclick=()=>$('cd').close();$('co').onclick=()=>{close();mark();S.own.fill('');S.labels=[];$('cd').close();changed()}
+addEventListener('keydown',e=>{if(!ready||document.querySelector('dialog[open]')||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target.type!=='checkbox')return;const k=e.key.toLowerCase();if(e.ctrlKey||e.metaKey){if(k==='z'){e.preventDefault();e.shiftKey?step(future,past):step(past,future)}if(k==='y'){e.preventDefault();step(future,past)}return}if(e.code==='Space'&&e.target.tagName!=='BUTTON'&&e.target.type!=='checkbox'){e.preventDefault();space=true;cursor()}const t=['move','paint','region','erase','text'][+k-1];if(t)setTool(t)})
+addEventListener('keyup',e=>{if(e.code==='Space'){space=false;cursor()}})
+window.claude?.use?.('downloads').then(d=>{if(!d)return;$('save').hidden=false;$('save').onclick=async()=>{const c=document.createElement('canvas');c.width=4230;c.height=2140;draw(c.getContext('2d'),4230,2140,{x:0,y:0,s:.32},false);const b=await new Promise(r=>c.toBlob(r,'image/png'));try{await d.save({filename:`疆域圖_${E().name.replace(/[\\/:*?"<>|]/g,'')}.png`,data:b})}catch{}}}).catch(()=>{})
+
+// ── 開始 ──
+const start=async()=>{setTool('paint');new ResizeObserver(size).observe($('stage'));img.onload=ask;img.src='base.jpg'
+ try{cells=await(await fetch('cells.json')).json()}catch{say('地圖讀取失敗，請重新整理');return}
+ const seg=new Map(),by=new Map()
+ cells.forEach((c,i)=>{const q=c.p,p=c.path=new Path2D();p.moveTo(q[0],q[1]);for(let k=2;k<q.length;k+=2)p.lineTo(q[k],q[k+1]);p.closePath();const gk=Math.floor(c.a[0]/GS)+','+Math.floor(c.a[1]/GS);if(!grid.has(gk))grid.set(gk,[]);grid.get(gk).push(i)
+  for(let k=0;k<q.length;k+=2){const x=q[k],y=q[k+1],m=(k+2)%q.length,X=q[m],Y=q[m+1],a=x*1e4+y,b=X*1e4+Y,key=a<b?a+'_'+b:b+'_'+a,o=seg.get(key);if(o===undefined)seg.set(key,i);else if(o!==i){const pk=o+'_'+i;let z=by.get(pk);if(!z)by.set(pk,z={a:o,b:i,path:new Path2D()});z.path.moveTo(x,y);z.path.lineTo(X,Y)}}})
+ pairs=[...by.values()];for(const p of pairs)if(cells[p.a].r!==cells[p.b].r)regionLine.addPath(p.path)
+ regC=Array.from({length:Math.max(...cells.map(c=>c.r))},(_,k)=>{const m=cells.map((c,i)=>i).filter(i=>cells[i].r===k+1),x=m.reduce((a,i)=>a+cells[i].a[0],0)/m.length,y=m.reduce((a,i)=>a+cells[i].a[1],0)/m.length,c=cells[m.reduce((a,b)=>Math.hypot(cells[a].a[0]-x,cells[a].a[1]-y)<Math.hypot(cells[b].a[0]-x,cells[b].a[1]-y)?a:b)].a;return{n:k+1,m,x:c[0],y:c[1]}})
+ let d={};try{d=JSON.parse(localStorage.getItem(KEY))||{}}catch{}load(d);ready=true;document.fonts?.load(`700 20px ${SER}`,'帝國').then(ask,()=>{});connect()}
+addEventListener('pagehide',()=>{if(S.ts)local()})
+start()
+}
+</script></body></html>
