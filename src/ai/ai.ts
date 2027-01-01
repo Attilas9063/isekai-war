@@ -34,6 +34,9 @@ export function* aiTurn(s: State): Generator<Event[]> {
     if (best.to !== home) yield go({ type: 'MOVE', unit: id, to: best.to });
     if (best.tgt && s.winner === null) yield go({ type: 'ATTACK', unit: id, target: best.tgt.id });
   };
+  // 英雄換到同郡更強、還沒行動的部隊
+  const lead = mine().find((u) => u.hero && !u.moved && !u.attacked), better = lead && unitsAt(s, lead.at).filter((u) => u.n === n && !u.hero && !u.moved && UNITS[u.type].gold > UNITS[lead.type].gold).sort((x, y) => UNITS[y.type].gold - UNITS[x.type].gold)[0];
+  if (lead && better) yield go({ type: 'TRANSFER', unit: lead.id, to: better.id });
   for (const id of order) { yield* act(id); if (s.winner !== null) return; }
   // 戰鬥清出空缺後，還沒動的部隊再判斷一次
   for (const id of order) { const u = s.units.find((x) => x.id === id); if (u && !u.moved && !u.attacked) yield* act(id); if (s.winner !== null) return; }

@@ -11,13 +11,13 @@ export interface Nation { gold: number; ind: number; alive: boolean; /** 每國�
 export interface State { saveVersion: 3; map: string; rng: number; turn: number; player: number; current: number; owner: number[]; com: number[]; ind: number[]; units: Unit[]; nextId: number; nations: Nation[]; winner: number | null }
 export type Command =
   | { type: 'MOVE'; unit: number; to: number } | { type: 'ATTACK'; unit: number; target: number }
-  | { type: 'RECRUIT'; at: number; unitType: UnitType } | { type: 'HERO'; unit: number }
+  | { type: 'RECRUIT'; at: number; unitType: UnitType } | { type: 'HERO'; unit: number } | { type: 'TRANSFER'; unit: number; to: number }
   | { type: 'BUILD'; at: number; what: 'commerce' | 'industry' } | { type: 'END_TURN' };
 export type Event =
   | { type: 'moved'; unit: number; n: number; path: number[] } | { type: 'captured'; at: number; n: number; from: number }
   | { type: 'hit'; from: number; to: number; unit: number; target: number; dmg: number; counter: number; killed: boolean; lost: boolean; n: number; tn: number }
   | { type: 'heroFell'; n: number; hero: HeroId; at: number; by: number } | { type: 'heroJoined'; n: number; hero: HeroId; at: number }
-  | { type: 'recruited'; at: number; n: number; unitType: UnitType } | { type: 'built'; at: number; what: string }
+  | { type: 'heroMoved'; n: number; hero: HeroId; at: number } | { type: 'recruited'; at: number; n: number; unitType: UnitType } | { type: 'built'; at: number; what: string }
   | { type: 'eliminated'; n: number } | { type: 'turn'; n: number; turn: number; gold: number; ind: number } | { type: 'victory'; n: number };
 
 export const DEFAULT_HEROES = N.map((x) => x.hero) as HeroId[];
@@ -130,6 +130,9 @@ export function apply(s: State, c: Command): Event[] {
   } else if (c.type === 'HERO') {
     const u = mine(c.unit), h = me.hero, cost = HEROES[h.id].gold; if (u.hero) bad('這支部隊已有英雄'); if (!heroReady(s, s.current)) bad(h.state === 'field' ? '英雄已經出戰' : `英雄要到第 ${h.back} 回合才能回來`); if (u.at !== w.capitals[s.current] || s.owner[u.at] !== s.current) bad('只能在自己的國都招募英雄'); if (me.gold < cost) bad('金幣不足');
     me.gold -= cost; u.hero = h.id; h.state = 'field'; ev.push({ type: 'heroJoined', n: s.current, hero: h.id, at: u.at });
+  } else if (c.type === 'TRANSFER') {
+    const u = mine(c.unit), t = mine(c.to); if (!u.hero) bad('這支部隊沒有英雄'); if (t.hero) bad('對方部隊已有英雄'); if (t.at !== u.at || t === u) bad('英雄只能換到同一郡的部隊'); if (u.moved || u.attacked) bad('英雄的部隊本回合已行動，下回合才能換隊');
+    t.hero = u.hero; u.hero = null; ev.push({ type: 'heroMoved', n: u.n, hero: t.hero!, at: u.at });
   } else if (c.type === 'BUILD') {
     if (s.owner[c.at] !== s.current) bad('這不是你的郡'); const cost = buildCost(s, c.at, c.what) ?? bad('已升到最高級'); if (me.gold < cost) bad('金幣不足');
     me.gold -= cost; (c.what === 'commerce' ? s.com : s.ind)[c.at]++; ev.push({ type: 'built', at: c.at, what: c.what });
