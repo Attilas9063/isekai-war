@@ -117,7 +117,9 @@ const endTurn = () => locked(async () => {
 });
 let ended = false; function ending() {
   if (ended || !playing) return; const dead = !s.nations[s.player].alive, win = s.winner === s.player, me = NATIONS[s.player].name; if (s.winner === null && !dead) return; ended = true; if (win && s.story) store.set('done' + s.player, '1');
-  modal(`<h2>${win ? s.story ? `《${CAMPAIGNS[s.player].title}》完` : me + MODE[s.mode][2] : dead ? me + '滅亡' : NATIONS[s.winner!].name + MODE[s.mode][2]}</h2><p>歷時 ${s.turn} 回合，最後擁有 ${s.owner.filter((o) => o === s.player).length} 郡。</p><div class="row"><button class="red" data-act="title">回到主選單</button>${win ? '' : `<button data-act="load" data-k="${slot(s)}">從上一回合重來</button>`}<button data-act="close">查看地圖</button></div>`);
+  // 勝利者的英雄有專屬結算圖（{英雄}-victory.webp）時，以全畫面呈現
+  const art = s.winner !== null ? heroImg(s.nations[s.winner].hero.id, 'victory') : undefined, hero = art ? HEROES[s.nations[s.winner!].hero.id] : null;
+  modal(`${art ? `<img src="${art}" alt="${hero!.name}獲勝"><div class="end"><p class="of">${hero!.name}　${hero!.title}</p>` : ''}<h2>${win ? s.story ? `《${CAMPAIGNS[s.player].title}》完` : me + MODE[s.mode][2] : dead ? me + '滅亡' : NATIONS[s.winner!].name + MODE[s.mode][2]}</h2><p>歷時 ${s.turn} 回合，最後擁有 ${s.owner.filter((o) => o === s.player).length} 郡。</p><div class="row"><button class="red" data-act="title">回到主選單</button>${win ? '' : `<button data-act="load" data-k="${slot(s)}">從上一回合重來</button>`}<button data-act="close">查看地圖</button></div>${art ? '</div>' : ''}`, art ? 'triumph' : '');
 }
 /** 英雄對話：逐句顯示，說話者立繪在側；Esc 或「跳過」結束 */
 const goalText = () => '任務目標：' + goals(s).map((g) => g.need > 1 ? `${g.text} ${g.need}${g.text.startsWith('守住') ? ' 回合' : g.text === '控制領土' ? ' 郡' : ' 座'}` : g.text).join('、');
