@@ -24,7 +24,7 @@ export interface Opening { era: string; gold: number; /** 各勢力的本城 */ 
 /** foes：本章唯一的交戰對象，其餘各國觀望；tax：交戰對象的收入比例。after：本章完成後的變化 */
 export interface Chapter { t: string; goal: Goal; say: string[]; done: string[]; foes?: number[]; tax?: number; army?: Record<string, Army>; /** 交戰對象的兵力至少達到我方的這個比例 */ match?: number; /** 補兵後最多幾支 */ most?: number; after?: { /** 併入我方的勢力 */ annex?: number[]; /** 疆域換成該時期 */ era?: string; /** 之後同陣營的國家 */ ally?: number[][] } }
 /** say／done 為對話；開頭寫「英雄代號:」時由該英雄說話，否則是本國英雄 */
-export const CAMPAIGNS = C as unknown as { title: string; intro: string; map?: string; setup?: Opening; chapters: Chapter[] }[];
+export const CAMPAIGNS = C as unknown as { title: string; wip?: boolean; intro: string; map?: string; setup?: Opening; chapters: Chapter[] }[];
 export const campaignMap = (n: number) => CAMPAIGNS[n].map ?? 'world_400';
 export type Build = 'commerce' | 'industry' | 'camp' | 'fort';
 export const BUILDS: Build[] = ['commerce', 'industry', 'camp', 'fort'];
