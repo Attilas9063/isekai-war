@@ -1,87 +1,67 @@
-"""把白底英雄原圖去背，裁成半身立繪與臉部小圖。用法：python3 tools/make-portraits.py [英雄代號…]（需 Pillow、numpy、scipy）
-原圖放在 art-source/heroes/{英雄代號}.jpg（864 寬；頭頂空間不足時上方補白）；換圖後依新構圖調整下方裁切位置。"""
+"""把英雄原圖裁成各種立繪。用法：python3 tools/make-portraits.py [英雄代號…]（需 Pillow、numpy、scipy）
+原圖放在 art-source/heroes/：{代號}.png 立繪、{代號}-victory.png 勝利、{代號}-defeat.png 戰敗，皆為 1024×1024 透明底。
+換圖後依新構圖調整 FACE 與下方各方框（x0,y0,x1,y1，原圖座標）。"""
 import sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
-# 半身裁切以眼睛落在 16.5% 高度、臉部大小一致為準，過高的頭飾可截掉
-# 名稱: 半身(x,y,寬)、臉部(x,y,寬)、背景中心色、背景邊緣色；高一律為寬的 4/3
-C = {'duchess': ((196, 73, 424), (326, 96, 164), '#7d7582', '#19151c'), 'king': ((189, 40, 471), (343, 44, 164), '#6f95c9', '#172c50'),
-     'pope': ((173, 93, 518), (350, 106, 164), '#b99a5f', '#3e2d11'), 'saint': ((230, 137, 400), (355, 133, 150), '#b6a0dd', '#3d2f60')}
-KEEP = {'duchess': [(385, 225, 570, 620)]}                                  # 盔甲反光，不可當成白底
-DROP = {'pope': [(372, 240, 402, 290), (466, 240, 494, 290)]}              # 頸側與飾帶間的白底
-# 鏤空金飾內的白底：依最暗色版轉成透明度。值為方框清單，以及不可動的圓形（寶珠）
-LACE = {'saint': ([(70, 20, 322, 318), (325, 40, 548, 165), (325, 165, 372, 222), (494, 165, 548, 222)], [(198, 167, 23), (206, 273, 18)])}
-# 白衣人物只在這些範圍內挖空，避免衣服反光被當成白底
-HOLES = {'saint': [(70, 20, 322, 318), (325, 40, 548, 175), (325, 175, 394, 222), (472, 175, 548, 222), (222, 440, 284, 770)]}
-# 披風破洞等細小白點
-SPOT = {'king': [(245, 560, 300, 900), (400, 960, 500, 1030)]}
-# 深色髮絲旁的灰白邊
-HAIR = {'duchess': [(205, 100, 392, 300), (205, 300, 312, 485), (455, 108, 530, 246)]}
-WISP = {'duchess': [(205, 100, 384, 222), (205, 222, 350, 300), (205, 300, 312, 485), (464, 108, 530, 246), (500, 246, 524, 262)]}   # 髮絲間被包住的亮白塊
-AXIS = {'duchess': 414, 'king': 424, 'pope': 432, 'saint': 430}              # 身體中線，圖鑑以此置中
-BUST = {'duchess': (272, 94, 284), 'king': (277, 38, 294), 'pope': (282, 28, 300), 'saint': (280, 42, 300)}   # 地圖旗牌半身像 (x,y,寬)，高為寬的 1.25 倍
-CARD = {'duchess': (410, 171, 573), 'king': (424, 144, 610), 'pope': (432, 206, 575), 'saint': (430, 225, 518)}   # 首頁立牌 (中線 x, 眼睛 y, 取景高)；眼睛固定在 19% 高
-# 後四位的髮絲、披風破洞範圍：只在這些方框內清除包住的白底，避免盔甲反光被挖空
-LOOSE = {'khan': [(300, 150, 385, 300), (470, 150, 522, 262), (60, 610, 280, 1035), (398, 855, 496, 980), (598, 560, 664, 820)], 'captain': [(345, 105, 414, 262), (461, 130, 634, 430), (268, 240, 356, 326)],
-         'warden': [(150, 130, 420, 410), (493, 130, 522, 240), (560, 110, 735, 470), (560, 470, 716, 660), (560, 650, 681, 860)], 'castellan': [(110, 610, 262, 1060), (597, 470, 755, 1060), (230, 900, 597, 1060)]}
-# 後四位以（中線 x, 眼睛 y, 臉部比例, 背景中心色, 背景邊緣色, 身體中線）推算各種裁切
-FLOOR = {'khan', 'captain', 'warden', 'castellan'}                         # 腳下有灰色地影，需去除
-for k, (cx, ey, f, c0, c1, ax) in {'khan': (430, 174, 1, '#b4655a', '#33100e', 434), 'captain': (424, 178, .95, '#c98a9c', '#3f1a28', 416),
-                                   'warden': (468, 181, .9, '#7fa878', '#15290f', 474), 'castellan': (444, 179, .9, '#9aa1a6', '#1f2427', 446)}.items():
-    w, v, b = round(471 * f), round(164 * f), round(294 * f)
-    C[k] = ((cx - w // 2, ey - round(w * .22), w), (cx - v // 2, ey - round(v * .61), v), c0, c1)
-    AXIS[k], BUST[k], CARD[k] = ax, (cx - b // 2, ey - round(b * .38), b), (cx, ey, round(610 * f))
+# 名稱: 兩眼中間 x, 眼睛 y, 旗牌取景倍率（高帽要放大範圍）, 背景中心色, 背景邊緣色, 身體中線；各種裁切都由此推算，讓八人眼睛高度一致
+FACE = {'duchess': (522, 327, 1, '#7d7582', '#19151c', 520), 'king': (511, 305, 1.04, '#6f95c9', '#172c50', 512), 'pope': (508, 347, 1.2, '#b99a5f', '#3e2d11', 512), 'saint': (529, 345, 1.2, '#b6a0dd', '#3d2f60', 529),
+        'khan': (522, 285, 1, '#b4655a', '#33100e', 525), 'captain': (495, 303, 1, '#c98a9c', '#3f1a28', 515), 'warden': (545, 335, 1.04, '#7fa878', '#15290f', 525), 'castellan': (530, 303, 1, '#9aa1a6', '#1f2427', 500)}
+# 去背時漏掉的白底：披風破洞、髮絲與光環之間
+HOLES = {
+    'castellan': [(312, 785, 372, 855), (650, 770, 685, 820), (712, 825, 738, 865)], 'duchess': [(440, 405, 478, 442), (588, 398, 618, 428), (725, 600, 788, 692)], 'pope': [(575, 400, 612, 462), (403, 400, 432, 462)],
+    'warden': [(638, 412, 674, 465), (316, 452, 347, 498), (632, 785, 690, 852)], 'king': [(362, 362, 394, 398)], 'khan': [(350, 328, 394, 374), (328, 762, 360, 818), (702, 766, 732, 808)],
+    'saint': [(165, 110, 365, 410), (365, 40, 722, 262), (365, 262, 405, 322), (662, 262, 722, 322), (322, 540, 352, 605), (338, 685, 385, 775)],
+    'castellan-victory': [(330, 488, 360, 528)], 'duchess-victory': [(565, 285, 598, 338)], 'captain-victory': [(598, 318, 636, 368)], 'warden-victory': [(396, 383, 424, 418), (686, 528, 718, 563)],
+    'saint-victory': [(155, 110, 355, 405), (355, 40, 712, 262), (355, 262, 395, 322), (652, 262, 712, 322), (318, 520, 350, 612), (332, 685, 376, 778)],
+    'khan-victory': [(443, 298, 480, 348), (698, 343, 738, 432), (303, 702, 333, 748), (733, 760, 764, 802)],
+    'castellan-defeat': [(793, 635, 832, 670)], 'duchess-defeat': [(516, 442, 550, 482), (785, 325, 880, 400)], 'captain-defeat': [(412, 305, 447, 385), (402, 432, 437, 498)], 'pope-defeat': [(322, 790, 388, 824)],
+    'warden-defeat': [(358, 472, 398, 512), (722, 652, 778, 722)], 'saint-defeat': [(55, 200, 500, 355), (55, 355, 260, 520), (55, 520, 190, 612), (40, 710, 262, 935), (262, 765, 330, 880)], 'khan-defeat': [(220, 482, 252, 522)]}
+# 權杖上的寶珠（x, y, 半徑），不可挖空
+ORB = {'saint': [(290, 256, 23), (302, 366, 17)], 'saint-victory': [(280, 255, 21), (293, 367, 17)], 'saint-defeat': [(172, 815, 18), (286, 842, 17)]}
 rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
-for k, (half, face, c0, c1) in C.items():
+
+
+def load(k):
+    """讀原圖並清掉殘留白底與白邊，回傳 RGBA"""
+    im = np.asarray(Image.open(f'art-source/heroes/{k}.png').convert('RGBA')).astype(float); a = im[..., 3] / 255; lo = im[..., :3].min(2); sp = im[..., :3].max(2) - lo; Y, X = np.mgrid[:a.shape[0], :a.shape[1]]
+    orb = np.zeros(a.shape, bool)
+    for x, y, r in ORB.get(k, []): orb |= np.hypot(X - x, Y - y) < r
+    w = np.zeros(a.shape, bool)
+    for x0, y0, x1, y1 in HOLES.get(k, []): w[y0:y1, x0:x1] = True
+    pale = np.clip((250 - lo) / 95, 0, 1); light = (sp < 20) & ~orb
+    veil = k in ('saint', 'saint-victory') and np.where((X > 315) & (X < 390) & (Y > 500), 247, 228); core = w & light & (lo > (veil if k.startswith('saint') and k != 'saint-defeat' else 228)); near = nd.binary_dilation(core, iterations=2) & w & light
+    a = np.where(core, 0, np.where(near, np.minimum(a, pale), a))
+    for _ in range(3): a = np.where(nd.binary_dilation(a < .08) & light & (lo > 236), 0, a)      # 輪廓線外的白邊
+    if k == 'captain-defeat': a[860:965, 462:640] = im[860:965, 462:640, 3] / 255          # 波浪刃本身很亮，不可當白邊
+    a = np.where(nd.binary_dilation(a < .08) & light & (lo > 150), np.minimum(a, pale), a)
+    dark = nd.minimum_filter(np.where(a > .9, lo, 255), 5); mix = nd.binary_dilation(a < .08, iterations=2) & (dark < 110) & (lo > dark + 25) & (sp < 50) & ~orb   # 深色輪廓線與白底混色的鋸齒，依比例轉透明
+    a = np.where(mix, np.minimum(a, np.clip((255 - lo) / np.maximum(255 - dark, 1), 0, 1)), a)
+    if k == 'pope-victory': a = np.where((a < .8) & (Y < 480), a * np.clip((285 - np.hypot(X - 508, Y - 330)) / 110, 0, 1), a)   # 聖光邊緣柔化
+    if k == 'saint-victory': soft = nd.label(a > .02)[0]; n = soft.max() + 1; m = nd.maximum(im[..., :3].max(2) * a, soft, range(n)); z = np.bincount(soft.ravel()); a = np.where((z[soft] < 2500) & (nd.mean(a, soft, range(n))[soft] < .6), 0, a)
+    q, _ = nd.label(a > .1); z = np.bincount(q.ravel()); z[0] = 0; a = np.where((a > .1) & (z[q] < 14), 0, a)
+    base = np.where((a > .02) & (a < im[..., 3] / 255) & (k != 'pope-victory'), 1, 0)[..., None]; A = np.maximum(a[..., None], .02); col = np.where(base == 1, np.clip((im[..., :3] - 255 * (1 - A)) / A, 0, 255), im[..., :3])
+    return np.dstack([col, a * 255]).astype('uint8')
+
+
+def crop(px, x, y, w, h):
+    """裁出方框，超出原圖的部分補透明"""
+    p = 400; q = np.pad(px, ((p, p), (p, p), (0, 0))); return q[y + p:y + p + h, x + p:x + p + w]
+
+
+def save(im, name): im.save(f'src/assets/heroes/{name}.webp', quality=88, method=6)
+
+
+def box(px): ys, xs = np.where(px[..., 3] > 60); return xs.min() - 6, ys.min() - 6, xs.max() + 6, ys.max() + 6
+
+
+for k, (cx, ey, f, c0, c1, ax) in FACE.items():
     if sys.argv[1:] and k not in sys.argv[1:]: continue
-    im = np.asarray(Image.open(f'art-source/heroes/{k}.jpg').convert('RGB')).astype(float)
-    if k in FLOOR:
-        lo, sp, H0 = im.min(2), im.max(2) - im.min(2), im.shape[0]; g = nd.uniform_filter(lo, 5); flat = nd.uniform_filter((lo - g) ** 2, 5) < 60
-        m = (lo >= 244) | ((sp < 16) & (lo > 118) & flat & (np.arange(H0)[:, None] > H0 * .86)); q, _ = nd.label(m); e0 = np.unique(np.r_[q[0], q[-1], q[:, 0], q[:, -1]]); m = np.isin(q, e0[e0 > 0]); m = nd.binary_dilation(m, iterations=2) & (lo > 118) & (sp < 24) | m; im[m] = 255
-        loose = np.zeros(im.shape[:2], bool); loose[round(H0 * .9):] = True
-        for x0, y0, x1, y1 in LOOSE[k]: loose[y0:y1, x0:x1] = True
-        lo, sp = im.min(2), im.max(2) - im.min(2); q, n0 = nd.label((lo >= 232) & (sp < 16) & loose); top = nd.maximum(lo, q, np.arange(1, n0 + 1)); im[np.isin(q, np.arange(1, n0 + 1)[np.asarray(top) >= 246])] = 255   # 髮絲間與破洞的白底
-    lab, _ = nd.label(im.min(2) >= 246)
-    edge = np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]])
-    bg = np.isin(lab, edge[edge > 0])
-    # 髮絲、光環、權杖之間被包住的白底：幾乎純白且平坦的區塊
-    l1, m = nd.label(im.min(2) >= 249); idx = np.arange(1, m + 1); z = np.bincount(l1.ravel())[1:]
-    pure = nd.mean(im.min(2), l1, idx) if m else []
-    hole = np.isin(l1, idx[(z >= 14) & (np.asarray(pure) >= 251.5)])
-    if k in FLOOR: hole &= loose
-    if k in HOLES: hole[:] = False
-    for x0, y0, x1, y1 in HOLES.get(k, []): hole[y0:y1, x0:x1] = im.min(2)[y0:y1, x0:x1] >= 246
-    for cx, cy, r0 in LACE.get(k, ([], []))[1]: hole[cy - r0:cy + r0, cx - r0:cx + r0] &= np.hypot(*(np.mgrid[-r0:r0, -r0:r0])) >= r0
-    for x0, y0, x1, y1 in KEEP.get(k, []): hole[y0:y1, x0:x1] = False
-    for x0, y0, x1, y1 in DROP.get(k, []): hole[y0:y1, x0:x1] |= im.min(2)[y0:y1, x0:x1] >= 243
-    bg |= hole
-    fg = ~bg
-    l2, n = nd.label(fg); s2 = np.bincount(l2.ravel()); s2[0] = 0; keep2 = s2[l2] >= 400   # 去除壓縮雜點
-    if k == 'warden': keep2[120:740, 608:700] |= (s2[l2] >= 4)[120:740, 608:700]   # 弓弦很細，不可當成雜點
-    fg = keep2
-    near = nd.distance_transform_edt(fg)
-    a = np.where(near > 3, 1., np.clip((252 - im.min(2)) / 60, 0, 1) * fg)              # 邊緣依亮度轉為半透明
-    a = np.maximum(a, np.clip((near - 1) / 2, 0, 1) * fg)
-    if k in FLOOR: lo = im.min(2); a = np.where(loose & (nd.distance_transform_edt(~bg) < 7) & (im.max(2) - lo < 42) & (lo > 95), np.minimum(a, np.clip((250 - lo) / 150, 0, 1)), a)
-    mn, sat = im.min(2), im.max(2) - im.min(2); yy, xx = np.mgrid[0:im.shape[0], 0:im.shape[1]]
-    boxes, orbs = LACE.get(k, ([], [])); keep = np.zeros(a.shape, bool)
-    for cx, cy, r in orbs: keep |= np.hypot(xx - cx, yy - cy) < r
-    for x0, y0, x1, y1 in boxes: m = np.zeros(a.shape, bool); m[y0:y1, x0:x1] = True; a = np.where(m & ~keep, np.minimum(a, np.clip((246 - mn) / 46, 0, 1)), a)
-    for x0, y0, x1, y1 in SPOT.get(k, []): m = np.zeros(a.shape, bool); m[y0:y1, x0:x1] = True; a = np.where(m & (sat < 40), np.minimum(a, np.clip((235 - mn) / 90, 0, 1)), a)
-    close = nd.distance_transform_edt(a > .05) < 6
-    for x0, y0, x1, y1 in HAIR.get(k, []): m = np.zeros(a.shape, bool); m[y0:y1, x0:x1] = True; a = np.where(m & close & (sat < 38) & (mn > 50), np.minimum(a, np.clip((252 - mn) / 200, 0, 1)), a)
-    for x0, y0, x1, y1 in WISP.get(k, []): m = np.zeros(a.shape, bool); m[y0:y1, x0:x1] = True; a = np.where(m & (sat < 30) & (mn > 120), np.minimum(a, np.clip((235 - mn) / 190, 0, 1)), a)
-    col = np.where(a[..., None] > .02, (im - 255 * (1 - a[..., None])) / np.maximum(a[..., None], .02), im).clip(0, 255)
-    ys, xs = np.where(a > .5); cut = np.dstack([col, a * 255]).astype('uint8')[max(0, ys.min() - 6):ys.max() + 6]
-    Image.fromarray(cut[:, max(0, xs.min() - 6):xs.max() + 6], 'RGBA').save(f'src/assets/heroes/{k}-cover.webp', quality=86, method=6)   # 首頁與對話用，完整不裁邊
-    hw = (xs.max() - xs.min()) // 2 + 6; cut = np.pad(cut, ((0, 0), (hw, hw), (0, 0)))[:, AXIS[k]:AXIS[k] + 2 * hw]   # 以中線左右等寬
-    Image.fromarray(cut, 'RGBA').save(f'src/assets/heroes/{k}-full.webp', quality=86, method=6)      # 圖鑑用全身圖
-    x, y, w = BUST[k]; bust = np.dstack([col, a * 255]).astype('uint8')[y:y + round(w * 1.25), x:x + w].copy()
-    if k == 'saint': bust[:285, :40, 3] = 0   # 去掉權杖尖端
-    Image.fromarray(bust, 'RGBA').resize((240, 300), Image.LANCZOS).save(f'src/assets/heroes/{k}-bust.webp', quality=88, method=6)
-    cx, ey, ch = CARD[k]; cw = round(ch * .42)
-    for tag, (x, y, w), out in (('', half, (600, 800)), ('-face', face, (240, 320)), ('-card', (cx - cw // 2, ey - round(ch * .19), cw), (420, 1000))):
-        h = ch if tag == '-card' else round(w * 4 / 3); yy, xx = np.mgrid[0:h, 0:w]; t = np.clip(np.hypot((xx - w / 2) / w, (yy - h * .36) / h) / .72, 0, 1)[..., None]
-        b = rgb(c0) * (1 - t) + rgb(c1) * t; A = a[y:y + h, x:x + w, None]; o = col[y:y + h, x:x + w] * A + b * (1 - A)
-        Image.fromarray(o.astype('uint8')).resize(out, Image.LANCZOS).save(f'src/assets/heroes/{k}{tag}.webp', quality=88, method=6)
+    for kind in ('victory', 'defeat'): px = load(f'{k}-{kind}'); x0, y0, x1, y1 = box(px); save(Image.fromarray(crop(px, x0, y0, x1 - x0, y1 - y0), 'RGBA'), f'{k}-{kind}')
+    px = load(k); x0, y0, x1, y1 = box(px); save(Image.fromarray(crop(px, x0, y0, x1 - x0, y1 - y0), 'RGBA'), k + '-cover')                # 首頁與對話用，完整不裁邊
+    hw = max(ax - x0, x1 - ax); save(Image.fromarray(crop(px, ax - hw, y0, 2 * hw, y1 - y0), 'RGBA'), k + '-full')                           # 圖鑑用，以身體中線左右等寬
+    b = round(400 * f); h = round(b * 1.25); save(Image.fromarray(crop(px, cx - b // 2, ey - round(h * .49), b, h), 'RGBA').resize((240, 300), Image.LANCZOS), k + '-bust')   # 地圖旗牌半身像
+    for tag, w, h, top, size in (('', 560, 747, .415, (600, 800)), ('-face', 340, 453, .46, (240, 320)), ('-card', 361, 860, .40, (420, 1000))):
+        t = crop(px, cx - w // 2, ey - round(h * top), w, h).astype(float); A = t[..., 3:] / 255; yy, xx = np.mgrid[0:h, 0:w]; d = np.clip(np.hypot((xx - w / 2) / w, (yy - h * .36) / h) / .72, 0, 1)[..., None]
+        save(Image.fromarray((t[..., :3] * A + (rgb(c0) * (1 - d) + rgb(c1) * d) * (1 - A)).astype('uint8')).resize(size, Image.LANCZOS), k + tag)
